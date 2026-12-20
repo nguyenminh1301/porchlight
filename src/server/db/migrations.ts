@@ -159,4 +159,8 @@ export const migrations: string[] = [
   `
   ALTER TABLE residents ADD COLUMN tagline TEXT;
   `,
+  `
+  -- Offers in the sample story stay as written; only offers sent by text time out.
+  ALTER TABLE assignments ADD COLUMN times_out INTEGER NOT NULL DEFAULT 1;
+  `,
 ];

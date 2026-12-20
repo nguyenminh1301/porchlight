@@ -12,10 +12,18 @@ type ChatItem =
 
 type NewChatItem = ChatItem extends infer Item ? (Item extends ChatItem ? Omit<Item, "id"> : never) : never;
 
+interface NeedMatch {
+  volunteer: string | null;
+  photoKey: string | null;
+  partner: string | null;
+  reasons: string[];
+}
+
 interface LoggedNeed {
   description: string;
   type: string;
   windowEnd?: string;
+  match?: NeedMatch;
 }
 
 type CallState = "connecting" | "live" | "ended";
@@ -26,6 +34,7 @@ type ServerMessage =
   | { type: "heard"; text: string }
   | { type: "event"; kind: "tool"; tool: string; arguments: Record<string, unknown>; result: string }
   | { type: "event"; kind: "emergency"; phrase: string }
+  | ({ type: "event"; kind: "match"; needId: string } & NeedMatch)
   | { type: "ended"; reason: string }
   | { type: "error"; message: string };
 
@@ -180,6 +189,15 @@ function SimulatorCall({
             setEmergency(message.phrase);
             add({ kind: "event", icon: "alert", label: "Emergency words heard", text: `\u201c${message.phrase}\u201d` });
             step("Played the fixed 911 script and alerted the coordinator");
+            break;
+          }
+          if (message.kind === "match") {
+            const match: NeedMatch = { volunteer: message.volunteer, photoKey: message.photoKey, partner: message.partner, reasons: message.reasons };
+            setNeeds((current) => {
+              const index = current.findIndex((need) => !need.match);
+              return index === -1 ? current : current.map((need, at) => (at === index ? { ...need, match } : need));
+            });
+            step(match.volunteer ? `Picked ${firstName(match.volunteer)} for it (practice, no text sent)` : "No student is free for it yet");
             break;
           }
           if (message.tool === "log_checkin") {
@@ -486,6 +504,7 @@ function SimulatorCall({
                 <div className="need" key={index}>
                   <div className="who-name">{need.description}</div>
                   <div className="who-sub">{[byDay(need.windowEnd), NEED_WORDS[need.type] ?? need.type].filter(Boolean).join(" \u00b7 ")}</div>
+                  {need.match ? <MatchLine match={need.match} /> : null}
                 </div>
               ))
             ) : (
@@ -521,5 +540,27 @@ function SimulatorCall({
         </aside>
       </div>
     </>
+  );
+}
+
+function firstName(name: string): string {
+  return name.split(/\s+/)[0] ?? name;
+}
+
+function MatchLine({ match }: { match: NeedMatch }) {
+  if (!match.volunteer) {
+    return (
+      <div className="need-m">
+        <span>No student is free in time. The coordinator will pick someone.</span>
+      </div>
+    );
+  }
+  const distance = match.reasons.find((reason) => reason.endsWith("mi away"));
+  const who = match.partner ? `${match.volunteer} and ${match.partner}` : match.volunteer;
+  return (
+    <div className="need-m">
+      <Avatar photoKey={match.photoKey} name={match.volunteer} size={24} tone="c" />
+      <span>{`Would go to ${who}${distance ? `, ${distance}` : ""}`}</span>
+    </div>
   );
 }

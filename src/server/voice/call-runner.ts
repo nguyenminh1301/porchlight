@@ -4,6 +4,7 @@ import type { Database } from "../db/database.js";
 import { readSettings } from "../db/settings.js";
 import { localParts } from "../db/time.js";
 import type { LlmGateway } from "../llm/gateway.js";
+import { offerNeed, previewMatch } from "../matching/offers.js";
 import { runPostCall } from "../postcall/pipeline.js";
 import { escalate } from "../safety/escalation.js";
 import { EmergencyGuard } from "../safety/guard.js";
@@ -42,7 +43,8 @@ export interface CallRunnerDeps {
 
 export type ToolEvent =
   | { kind: "tool"; tool: string; arguments: Record<string, unknown>; result: string }
-  | { kind: "emergency"; phrase: string };
+  | { kind: "emergency"; phrase: string }
+  | { kind: "match"; needId: string; volunteer: string | null; photoKey: string | null; partner: string | null; reasons: string[] };
 
 export interface RunningCall {
   session: CallSession;
@@ -86,22 +88,32 @@ export function startCall(
       await escalate({ db, sms, logger, now }, { residentId: input.residentId, callId: input.callId, kind: "urgent", message: reason });
     },
   });
-  const toolbox = input.onEvent
-    ? {
-        definitions: tools.definitions,
-        async execute(name: string, rawArguments: string) {
-          const outcome = await tools.execute(name, rawArguments);
-          let args: Record<string, unknown> = {};
-          try {
-            args = JSON.parse(rawArguments || "{}") as Record<string, unknown>;
-          } catch {
-            args = {};
-          }
-          input.onEvent?.({ kind: "tool", tool: name, arguments: args, result: outcome.result });
-          return outcome;
-        },
+  /** A need logged on a phone call is offered to a volunteer at once; the simulator only previews the pick. */
+  const afterNeed = (needId: string) => {
+    if (input.channel === "simulator") {
+      const pick = previewMatch(db, needId, now());
+      input.onEvent?.({ kind: "match", needId, volunteer: pick.name, photoKey: pick.photoKey, partner: pick.partner, reasons: pick.reasons });
+      return;
+    }
+    void offerNeed({ db, sms, logger, now }, needId).catch((error: unknown) => logger.error({ needId, error: String(error) }, "offer failed"));
+  };
+  const toolbox = {
+    definitions: tools.definitions,
+    async execute(name: string, rawArguments: string) {
+      const outcome = await tools.execute(name, rawArguments);
+      if (input.onEvent) {
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(rawArguments || "{}") as Record<string, unknown>;
+        } catch {
+          args = {};
+        }
+        input.onEvent({ kind: "tool", tool: name, arguments: args, result: outcome.result });
       }
-    : tools;
+      if (outcome.needId) afterNeed(outcome.needId);
+      return outcome;
+    },
+  };
 
   const session = new CallSession({
     gateway,
