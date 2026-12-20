@@ -101,6 +101,8 @@ describe("call simulator", () => {
     call.socket.send(JSON.stringify({ type: "say", text: "I'm running low on groceries" }));
     const event = await call.until((m) => m.type === "event" && m.tool === "create_need");
     expect(event.arguments).toMatchObject({ description: "Milk and bread" });
+    const match = await call.until((m) => m.type === "event" && m.kind === "match");
+    expect(Array.isArray(match.reasons)).toBe(true);
     call.socket.close();
   });
 

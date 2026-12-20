@@ -13,6 +13,8 @@ export interface ToolOutcome {
   result: string;
   /** Set when the tool ends the call. */
   endReason?: string;
+  /** Set when the tool logged a need for the volunteers. */
+  needId?: string;
 }
 
 export interface SessionToolbox {
@@ -156,7 +158,7 @@ export function callToolbox(options: {
           id, residentId, callId, type, args.description, urgency,
           args.window_start ? localToIso(args.window_start, timezone) : null, windowEnd, type === "visit" ? 1 : 0, now().toISOString(),
         );
-        return { result: "Request saved. The club will find a student and confirm; do not promise a specific person or time." };
+        return { result: "Request saved. The club will find a student and confirm; do not promise a specific person or time.", needId: id };
       }
       case "schedule_callback": {
         const args = parseJson(rawArguments, z.object({ when: localDateTime }));
