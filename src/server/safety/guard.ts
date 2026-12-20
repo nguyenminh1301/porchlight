@@ -15,6 +15,8 @@ const CONTRACTIONS: Array<[RegExp, string]> = [
 
 /** Words that can sit between "I" and the verb without changing what happened. */
 const FILLER = "(?: (?:just|really|actually|have|had|kind of|sort of|went and))*";
+/** Phone speech recognition often hears "I fell" as "I'm fail" or "I am failed". */
+const MISHEARD_FELL = / i am (?:fail|failed|fell|fallen|fel)(?= )/g;
 /** "I've had a bad fall", "I took a tumble". */
 const HAD_A_FALL = new RegExp(` i${FILLER} (?:had|taken|took) a(?: (?:bad|nasty|little|small|big|terrible|real))? (?:fall|tumble)(?= )`, "g");
 /** "I just fell", "I have fallen", "I just fall", "I fel" (typos and tense slips). */
@@ -24,7 +26,7 @@ const NOT_YET = new Set(["if", "when", "whenever", "case", "might", "may", "coul
 
 /** Rewrites the many ways of saying "I fell" as " i fell ", so one phrase in the settings covers them. */
 function canonicalFalls(text: string): string {
-  return text.replace(HAD_A_FALL, " i fell").replace(FELL, (match: string, verb: string, offset: number) => {
+  return text.replace(MISHEARD_FELL, " i fell").replace(HAD_A_FALL, " i fell").replace(FELL, (match: string, verb: string, offset: number) => {
     if (verb !== "fall") return " i fell";
     const before = text.slice(0, offset).trim().split(" ").pop() ?? "";
     return NOT_YET.has(before) ? match : " i fell";
@@ -69,6 +71,14 @@ export class EmergencyGuard {
     }
     return null;
   }
+}
+
+/** Words that tell a resident is saying goodbye, for closing the call even if the model forgets to. */
+const GOODBYE = /^(?:(?:ok|okay|alright|all right|well|thanks|thank you|yes|yeah|no)(?: so)? )*(?:bye(?: bye)?|goodbye|good bye|bye now|see you(?: later)?|talk (?:to you )?(?:later|soon)|i (?:have|got) to go(?: now)?|i must go|gotta go|good night)(?: (?:now|then|dear|for now|thanks|thank you|take care))*(?: [a-z]+)?$/;
+
+/** True when the whole utterance is a goodbye, such as "Bye." or "Okay, bye now". */
+export function isGoodbye(utterance: string): boolean {
+  return GOODBYE.test(normalizeUtterance(utterance).trim());
 }
 
 /** Spoken in full when the guard trips; the model cannot change or interrupt it. */

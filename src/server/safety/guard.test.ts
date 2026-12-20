@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultSettings } from "../db/settings.js";
-import { EmergencyGuard, normalizeUtterance } from "./guard.js";
+import { EmergencyGuard, isGoodbye, normalizeUtterance } from "./guard.js";
 
 const guard = new EmergencyGuard(defaultSettings.emergencyPhrases, defaultSettings.emergencyExceptions);
 
@@ -26,6 +26,9 @@ describe("EmergencyGuard", () => {
     "I have just fallen over",
     "I fel in the bathroom",
     "I hit my head",
+    "I'm fail. Help me.",
+    "I am failed",
+    "I'm on the floor",
   ])("trips on %s", (utterance) => {
     expect(guard.check(utterance)).not.toBeNull();
   });
@@ -66,5 +69,15 @@ describe("EmergencyGuard", () => {
   it("reads every way of saying a fall as the same phrase", () => {
     for (const said of ["I’ve FALLEN!", "I just fall", "I've had a fall", "I fel"]) expect(normalizeUtterance(said)).toBe(" i fell ");
     expect(normalizeUtterance("if I fall")).toBe(" if i fall ");
+  });
+});
+
+describe("isGoodbye", () => {
+  it.each(["Bye.", "bye bye", "Okay, bye now", "Goodbye, Walt", "Thanks, bye", "I have to go now", "Talk to you later", "Good night dear"])("hears %s as a goodbye", (said) => {
+    expect(isGoodbye(said)).toBe(true);
+  });
+
+  it.each(["Bye the way, my knee hurts", "Can you say bye to Karen for me?", "I fell", "Hello?", "No, don't go yet"])("does not hear %s as a goodbye", (said) => {
+    expect(isGoodbye(said)).toBe(false);
   });
 });

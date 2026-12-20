@@ -1,7 +1,7 @@
 import type { LlmGateway, StreamMeta } from "../llm/gateway.js";
 import type { ChatMessage, ToolCall } from "../llm/types.js";
 import type { LatencyRecorder } from "./latency.js";
-import { EMERGENCY_SCRIPT, SAFETY_LINE, type EmergencyGuard } from "../safety/guard.js";
+import { EMERGENCY_SCRIPT, isGoodbye, SAFETY_LINE, type EmergencyGuard } from "../safety/guard.js";
 import { systemPrompt, type CallBrief } from "./prompt.js";
 import { endOnlyToolbox, type SessionToolbox, type ToolOutcome } from "./toolbox.js";
 
@@ -125,6 +125,11 @@ export class CallSession {
     this.currentTurn = { controller, done };
     await done;
     if (this.currentTurn?.done === done) this.currentTurn = undefined;
+    if (this.state === "open" && isGoodbye(spoken) && !controller.signal.aborted) {
+      // They said goodbye and the model answered without ending the call: close it anyway, never make them say it twice.
+      this.closeAfterGoodbye();
+      return;
+    }
     if (this.emergencyOpen && this.state === "open") this.scheduleReminder(this.lastAgentText());
   }
 
@@ -152,6 +157,18 @@ export class CallSession {
     } catch (error) {
       logger.error({ error: String(error) }, "emergency escalation failed");
     }
+  }
+
+  private closeAfterGoodbye(): void {
+    const { transport, logger } = this.options;
+    let goodbye = this.lastAgentText();
+    if (this.alerted && !/nine one one|911/i.test(goodbye)) {
+      transport.sendText(SAFETY_LINE, true, { interruptible: false });
+      this.history.push({ role: "assistant", content: SAFETY_LINE });
+      goodbye = SAFETY_LINE;
+    }
+    logger.info({}, "resident said goodbye; closing the call");
+    this.finish("done", goodbye);
   }
 
   private lastAgentText(): string {

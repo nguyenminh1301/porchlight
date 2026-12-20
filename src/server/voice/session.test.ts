@@ -85,6 +85,15 @@ describe("CallSession", () => {
     expect(provider.requests).toHaveLength(1);
   });
 
+  it("closes the call on a plain goodbye even if the model only says goodbye back", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("Goodbye, Maggie.")] }]);
+    const { session, sent, ended } = setup(provider);
+    await session.handlePrompt("Okay, bye now");
+    expect(sent.map((item) => item.token).join("")).toBe("Goodbye, Maggie.");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(ended).toEqual(["done"]);
+  });
+
   it("apologizes instead of going silent when the model fails", async () => {
     const provider = new FakeProvider("gemini", [{ events: [], error: new Error("down") }]);
     const { session, sent } = setup(provider);
@@ -235,6 +244,19 @@ describe("CallSession safety", () => {
     await wait(120);
     expect(sent.at(-1)?.token).toBe(SAFETY_LINE);
     expect(ended).toEqual(["emergency_silence"]);
+  });
+
+  it("closes on the first goodbye after an emergency, even when the model forgets to end the call", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("Goodbye, Walt.")] }]);
+    const { session, sent, ended } = await safeSession(provider);
+    await session.handlePrompt("I'm fail. Help me.");
+    await session.handlePrompt("Bye.");
+    expect(sent.slice(-2)).toEqual([
+      { token: "", last: true, options: undefined },
+      { token: SAFETY_LINE, last: true, options: { interruptible: false } },
+    ]);
+    await wait(5);
+    expect(ended).toEqual(["done"]);
   });
 
   it("keeps talking after an emergency and ends on their goodbye with the safety line", async () => {
