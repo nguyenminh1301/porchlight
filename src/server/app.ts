@@ -1,17 +1,29 @@
 import { existsSync } from "node:fs";
 import fastifyStatic from "@fastify/static";
+import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
+import { createGateway, type LlmGateway } from "./llm/gateway.js";
+import { registerCallRoutes } from "./routes/calls.js";
+import type { createOutboundCall } from "./twilio/calls.js";
+import { LatencyRecorder } from "./voice/latency.js";
+import { registerRelayRoute } from "./voice/relay-route.js";
 
 export interface AppOptions {
   config: Config;
   /** Folder with the built dashboard. When it does not exist, only the API is served. */
   webRoot?: string;
   startedAt?: Date;
+  gateway?: LlmGateway;
+  placeCall?: typeof createOutboundCall;
 }
 
-export async function buildApp({ config, webRoot, startedAt = new Date() }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, webRoot, startedAt = new Date(), gateway, placeCall }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL } });
+  const latency = new LatencyRecorder();
+  const llm = gateway ?? createGateway(config, app.log);
+
+  await app.register(fastifyWebsocket);
 
   app.get("/api/health", async () => ({
     status: "ok",
@@ -19,6 +31,9 @@ export async function buildApp({ config, webRoot, startedAt = new Date() }: AppO
     llmProfile: config.LLM_PROFILE,
     uptimeSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
   }));
+
+  await registerRelayRoute(app, { config, gateway: llm, latency });
+  await registerCallRoutes(app, { config, latency, placeCall });
 
   if (webRoot && existsSync(webRoot)) {
     await app.register(fastifyStatic, { root: webRoot, wildcard: false });

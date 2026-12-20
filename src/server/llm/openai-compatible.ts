@@ -1,0 +1,100 @@
+import { readSseData } from "./sse.js";
+import type { ChatMessage, ChatRequest, LlmProvider, StreamEvent, ToolCall } from "./types.js";
+
+export interface OpenAiCompatibleOptions {
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  /** Provider-specific fields merged into every request body. */
+  extraBody?: Record<string, unknown>;
+  fetchImpl?: typeof fetch;
+}
+
+interface StreamChunk {
+  choices?: Array<{
+    delta?: {
+      content?: string | null;
+      tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }>;
+    };
+    finish_reason?: string | null;
+  }>;
+}
+
+function toWireMessage(message: ChatMessage): Record<string, unknown> {
+  if (message.role === "tool") {
+    return { role: "tool", tool_call_id: message.toolCallId, content: message.content };
+  }
+  if (message.role === "assistant" && message.toolCalls?.length) {
+    return {
+      role: "assistant",
+      content: message.content || null,
+      tool_calls: message.toolCalls.map((call) => ({
+        id: call.id,
+        type: "function",
+        function: { name: call.name, arguments: call.arguments },
+      })),
+    };
+  }
+  return { role: message.role, content: message.content };
+}
+
+/** Streams chat completions from any OpenAI-compatible endpoint (Gemini and DeepSeek both offer one). */
+export class OpenAiCompatibleProvider implements LlmProvider {
+  readonly name: string;
+  readonly model: string;
+  private readonly options: OpenAiCompatibleOptions;
+
+  constructor(options: OpenAiCompatibleOptions) {
+    this.options = options;
+    this.name = options.name;
+    this.model = options.model;
+  }
+
+  async *streamChat(request: ChatRequest): AsyncIterable<StreamEvent> {
+    const { baseUrl, apiKey, model, extraBody, fetchImpl = fetch } = this.options;
+    const body: Record<string, unknown> = {
+      model,
+      stream: true,
+      messages: request.messages.map(toWireMessage),
+      ...extraBody,
+    };
+    if (request.maxTokens) body.max_tokens = request.maxTokens;
+    if (request.tools?.length) {
+      body.tools = request.tools.map((tool) => ({
+        type: "function",
+        function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+      }));
+    }
+
+    const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify(body),
+      signal: request.signal,
+    });
+    if (!response.ok || !response.body) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`${this.name} returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
+    }
+
+    const pending = new Map<number, ToolCall>();
+    for await (const data of readSseData(response.body)) {
+      if (data === "[DONE]") break;
+      const chunk = JSON.parse(data) as StreamChunk;
+      const choice = chunk.choices?.[0];
+      const delta = choice?.delta;
+      if (delta?.content) yield { type: "text", text: delta.content };
+      for (const part of delta?.tool_calls ?? []) {
+        const call = pending.get(part.index) ?? { id: "", name: "", arguments: "" };
+        if (part.id) call.id = part.id;
+        if (part.function?.name) call.name += part.function.name;
+        if (part.function?.arguments) call.arguments += part.function.arguments;
+        pending.set(part.index, call);
+      }
+    }
+    for (const [index, call] of [...pending.entries()].sort(([a], [b]) => a - b)) {
+      yield { type: "tool_call", call: { ...call, id: call.id || `call_${index}` } };
+    }
+  }
+}
