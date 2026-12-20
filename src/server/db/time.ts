@@ -91,3 +91,42 @@ export function localDayBounds(instant: Date, timeZone: string, offsetDays = 0):
     end: zonedToUtc(next.year, next.month, next.day, "00:00", timeZone),
   };
 }
+
+const DAY_SHORT: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Dec 10" for an instant in the zone. */
+export function monthDayLabel(instant: Date | string, timeZone: string): string {
+  const parts = localParts(typeof instant === "string" ? new Date(instant) : instant, timeZone);
+  return `${MONTH_SHORT[parts.month - 1]} ${parts.day}`;
+}
+
+/** "Tue, Dec 15" for an instant in the zone. */
+export function dayLabel(instant: Date | string, timeZone: string): string {
+  const parts = localParts(typeof instant === "string" ? new Date(instant) : instant, timeZone);
+  return `${DAY_SHORT[parts.weekday]}, ${MONTH_SHORT[parts.month - 1]} ${parts.day}`;
+}
+
+/**
+ * A call time relative to now, as the designs write it: "Tonight, 6:05 PM" or "Today, 9:00 AM" for
+ * today, "Tomorrow, 7:00 PM", "Sat, 7:00 PM" within the coming week, and "Thu, Dec 10" for the past.
+ */
+export function relativeCallLabel(instant: Date | string, now: Date, timeZone: string): string {
+  const at = typeof instant === "string" ? new Date(instant) : instant;
+  const today = localDayBounds(now, timeZone);
+  const time = clockLabel(at, timeZone);
+  if (at >= today.start && at < today.end) return `${localParts(at, timeZone).hour >= 17 ? "Tonight" : "Today"}, ${time}`;
+  if (at < today.start) return dayLabel(at, timeZone);
+  const tomorrow = localDayBounds(now, timeZone, 1);
+  if (at < tomorrow.end) return `Tomorrow, ${time}`;
+  if (at.getTime() - now.getTime() < 6 * 86_400_000) return `${DAY_SHORT[localParts(at, timeZone).weekday]}, ${time}`;
+  return `${dayLabel(at, timeZone)}, ${time}`;
+}
+
+const DAY_LONG: Record<Weekday, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+
+/** "Saturday, Dec 19" for an instant in the zone. */
+export function longDayLabel(instant: Date | string, timeZone: string): string {
+  const parts = localParts(typeof instant === "string" ? new Date(instant) : instant, timeZone);
+  return `${DAY_LONG[parts.weekday]}, ${MONTH_SHORT[parts.month - 1]} ${parts.day}`;
+}

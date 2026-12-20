@@ -32,9 +32,9 @@ function Shape({ level }: { level: CareLevel }) {
 }
 
 /** Care level as a shape and a word, so it never relies on colour alone. */
-export function Care({ level }: { level: CareLevel }) {
+export function Care({ level, chip = false }: { level: CareLevel; chip?: boolean }) {
   return (
-    <span className={`care care--${level}`}>
+    <span className={`care care--${level}${chip ? " care--chip" : ""}`}>
       <Shape level={level} />
       <span>{CARE_WORD[level]}</span>
     </span>

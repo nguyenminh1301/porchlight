@@ -4,16 +4,30 @@ import { usePath } from "./router";
 import { AppShell, SCREENS, screenForPath } from "./shell/AppShell";
 import { Placeholder } from "./screens/Placeholder";
 import { Overview } from "./screens/Overview";
+import { ResidentDetail } from "./screens/ResidentDetail";
+import { Residents } from "./screens/Residents";
 import { Simulator } from "./screens/Simulator";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/overview.css";
+import "./styles/residents.css";
 import "./styles/simulator.css";
 
 function App() {
-  const active = screenForPath(usePath());
-  const screen = active === "simulator" ? <Simulator /> : active === "overview" ? <Overview /> : <Placeholder title={SCREENS[active].label} />;
-  return <AppShell active={active}>{screen}</AppShell>;
+  const path = usePath();
+  const active = screenForPath(path);
+  const residentId = /^\/residents\/([\w-]+)$/.exec(path)?.[1];
+  let screen;
+  if (active === "simulator") screen = <Simulator />;
+  else if (active === "overview") screen = <Overview />;
+  else if (residentId) screen = <ResidentDetail key={residentId} id={residentId} />;
+  else if (active === "residents") screen = <Residents />;
+  else screen = <Placeholder title={SCREENS[active].label} />;
+  return (
+    <AppShell active={active} back={residentId ? { label: "Residents", path: "/residents" } : undefined}>
+      {screen}
+    </AppShell>
+  );
 }
 
 const root = document.getElementById("root");
