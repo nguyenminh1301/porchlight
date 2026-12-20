@@ -37,9 +37,9 @@ describe("GET /api/needs", () => {
       due: "By Fri, 10 AM",
       offeredTo: { name: "Theo Mensah", line: "0.3 mi away \u00b7 free until 10 PM", why: "Has done 2 snow jobs." },
     });
-    expect(body.waiting[0].offeredTo.text).toMatch(/^Porchlight: Can you salt and shovel/);
+    expect(body.waiting[0].offeredTo).not.toHaveProperty("text");
     expect(body.waiting[2]).toMatchObject({ offeredTo: null, due: "Fri, 2 PM", source: "Tue call, Dec 15" });
-    expect(body.inProgress[0]).toMatchObject({ student: { name: "Wren Callahan", line: "Said YES by text at 6:58 PM", onTheWay: true }, due: "Due tonight by 8 PM" });
+    expect(body.inProgress[0]).toMatchObject({ student: { name: "Wren Callahan", line: "Took it at 6:58 PM", onTheWay: true }, due: "Due tonight by 8 PM" });
     expect(body.done.length).toBeGreaterThan(0);
   });
 });

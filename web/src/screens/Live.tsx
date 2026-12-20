@@ -247,7 +247,7 @@ export function Live() {
                 <p className="fine helper-note">{helperFirst} has taken it and has the address.</p>
               ) : (
                 <>
-                  <p className="fine helper-note">{helperFirst} gets a text with the address and can reply YES to take it.</p>
+                  <p className="fine helper-note">{helperFirst} is the best fit nearby. Assign them here and they get the address.</p>
                   <button className="btn btn--pine wide" type="button" disabled={assigning} onClick={() => void assign()}>
                     Assign {helperFirst}
                   </button>

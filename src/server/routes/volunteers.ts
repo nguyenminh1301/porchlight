@@ -91,8 +91,7 @@ export async function registerVolunteerRoutes(app: FastifyInstance, { db, now }:
     const toCheck = (
       db
         .prepare(
-          `SELECT a.id, a.hours, a.completed_at, v.name, v.photo_key, n.description, n.type, r.preferred_name,
-                  (SELECT body FROM sms_log s WHERE s.assignment_id = a.id AND s.direction = 'in' AND upper(s.body) LIKE 'DONE%' ORDER BY s.created_at DESC LIMIT 1) AS reply
+          `SELECT a.id, a.hours, a.completed_at, v.name, v.photo_key, n.description, n.type, r.preferred_name
            FROM assignments a JOIN volunteers v ON v.id = a.volunteer_id JOIN needs n ON n.id = a.need_id JOIN residents r ON r.id = n.resident_id
            WHERE a.status = 'completed' AND a.hours IS NOT NULL AND a.hours_approved_at IS NULL AND a.completed_at <= ?
            ORDER BY a.completed_at DESC`,
@@ -106,7 +105,6 @@ export async function registerVolunteerRoutes(app: FastifyInstance, { db, now }:
         description: string;
         type: string;
         preferred_name: string;
-        reply: string | null;
       }>
     ).map((row) => ({
       id: row.id,
@@ -114,7 +112,7 @@ export async function registerVolunteerRoutes(app: FastifyInstance, { db, now }:
       photoKey: row.photo_key,
       hours: row.hours,
       task: `${row.description} for ${row.preferred_name}`,
-      how: `${row.reply ? `Texted \u201c${row.reply.trim().toUpperCase()}\u201d` : "Marked done"} \u00b7 ${dayLabel(row.completed_at, tz)}`,
+      how: `Marked done \u00b7 ${dayLabel(row.completed_at, tz)}`,
     }));
 
     const idle = volunteers.filter((volunteer) => volunteer.done === 0).map((volunteer) => ({ name: volunteer.name, photoKey: volunteer.photoKey }));

@@ -22,7 +22,7 @@ interface NeedsData {
     resident: Person;
     source: string;
     due: string;
-    offeredTo: (Person & { line: string; why: string; partner: string | null; text: string | null }) | null;
+    offeredTo: (Person & { line: string; why: string; partner: string | null }) | null;
     note: string | null;
   }>;
   inProgress: Array<{
@@ -140,7 +140,7 @@ function AddNeed({ onDone }: { onDone: () => void }) {
           <input className="field" type="datetime-local" required value={form.dueBy} onChange={(event) => setForm({ ...form, dueBy: event.target.value })} />
         </label>
       </div>
-      <p className="who-sub">Porchlight offers it to the best free student by text straight away.</p>
+      <p className="who-sub">Porchlight picks the best free student straight away. You confirm with Assign.</p>
       {error ? <p className="form-error">{error}</p> : null}
       <div className="editor-actions">
         <button className="btn btn--ghost btn--sm" type="button" onClick={onDone}>
@@ -184,7 +184,7 @@ export function Needs() {
       <div className="head nq-head">
         <div>
           <h1>Needs queue</h1>
-          <p className="head-sub">Porchlight logs a need when a neighbor asks for help on a call. Students take them by text or here.</p>
+          <p className="head-sub">Porchlight logs a need when a neighbor asks for help on a call, and suggests the best student. You assign it here.</p>
         </div>
         <div className="head-actions">
           <button className="btn btn--ghost" type="button" onClick={() => setAdding(true)}>
@@ -269,15 +269,6 @@ export function Needs() {
                         </span>
                       </p>
                     </div>
-                    {need.offeredTo.text ? (
-                      <div className="sms">
-                        <div className="sms-l">
-                          <Icon name="message" size={14} />
-                          Text {first(need.offeredTo.name)} got
-                        </div>
-                        <p>{need.offeredTo.text}</p>
-                      </div>
-                    ) : null}
                   </>
                 ) : (
                   <div className="nq-match nq-match--none">

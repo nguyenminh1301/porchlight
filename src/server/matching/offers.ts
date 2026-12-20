@@ -66,7 +66,8 @@ async function text(deps: OfferDeps, input: { volunteerId: string | null; assign
 }
 
 /**
- * Offers an open need to the best free volunteer (with a partner for home visits) and texts them.
+ * Offers an open need to the best free volunteer (with a partner for home visits); the coordinator
+ * confirms it from the dashboard.
  * Leaves the need open with a note for the coordinator when no one is free.
  */
 export async function offerNeed(deps: OfferDeps, needId: string): Promise<OfferResult> {
@@ -102,100 +103,9 @@ export async function offerNeed(deps: OfferDeps, needId: string): Promise<OfferR
     volunteerId: lead.volunteerId,
     assignmentId,
     to: phone,
-    body: `Porchlight: can you help ${need.preferred_name} on ${need.area_label} ${byWhen(need.window_end, need.timezone)}? ${need.description}.${pairLine} Reply YES or NO.`,
+    body: `Porchlight: can you help ${need.preferred_name} on ${need.area_label} ${byWhen(need.window_end, need.timezone)}? ${need.description}.${pairLine}`,
   });
   return { offered: true, assignmentId, volunteerId: lead.volunteerId, partnerId: partner?.volunteerId ?? null };
-}
-
-interface PendingAssignment {
-  id: string;
-  need_id: string;
-  volunteer_id: string;
-  partner_id: string | null;
-  status: string;
-  phone: string;
-}
-
-const digits = (phone: string) => phone.replace(/\D/g, "").slice(-10);
-
-/**
- * Finds whose reply this is. Volunteers are matched by phone. Replies from the demo phone (which
- * receives every offer during a demo) go to the most recent open assignment.
- */
-function assignmentForReply(db: Database, from: string, demoPhone: string | undefined): PendingAssignment | undefined {
-  const rows = db
-    .prepare(
-      `SELECT a.id, a.need_id, a.volunteer_id, a.partner_id, a.status, v.phone
-       FROM assignments a JOIN volunteers v ON v.id = a.volunteer_id
-       WHERE a.status IN ('offered', 'accepted') ORDER BY a.offered_at DESC`,
-    )
-    .all() as unknown as PendingAssignment[];
-  const own = rows.find((row) => digits(row.phone) === digits(from));
-  if (own) return own;
-  if (demoPhone && digits(demoPhone) === digits(from)) return rows[0];
-  return undefined;
-}
-
-export const REPLY_HELP = "Porchlight: reply YES to take it, NO to pass, or DONE and your hours (like DONE 1.5) when it's finished.";
-
-/** Handles a volunteer's text: YES, NO or DONE <hours>. Returns the text to send back. */
-export async function handleVolunteerReply(
-  deps: OfferDeps & { demoPhone?: string },
-  input: { from: string; body: string },
-): Promise<string> {
-  const { db, now = () => new Date() } = deps;
-  const assignment = assignmentForReply(db, input.from, deps.demoPhone);
-  db.prepare("INSERT INTO sms_log (volunteer_id, assignment_id, direction, body, created_at) VALUES (?, ?, 'in', ?, ?)").run(
-    assignment?.volunteer_id ?? null,
-    assignment?.id ?? null,
-    input.body.slice(0, 320),
-    now().toISOString(),
-  );
-  if (!assignment) return "Porchlight: there's nothing waiting for you right now. Thanks for checking in!";
-
-  const words = input.body.trim().toUpperCase().split(/\s+/);
-  const command = words[0] ?? "";
-  const need = needSummary(db, assignment.need_id)!;
-  const at = now().toISOString();
-
-  if (["YES", "Y", "OK", "SURE"].includes(command) && assignment.status === "offered") {
-    transaction(db, () => {
-      db.prepare("UPDATE assignments SET status = 'accepted', responded_at = ? WHERE id = ?").run(at, assignment.id);
-      db.prepare("UPDATE needs SET status = 'assigned' WHERE id = ?").run(assignment.need_id);
-    });
-    const partner = assignment.partner_id
-      ? (db.prepare("SELECT name FROM volunteers WHERE id = ?").get(assignment.partner_id) as { name: string } | undefined)?.name
-      : undefined;
-    const withPartner = partner ? ` You're going with ${partner}.` : "";
-    return `Porchlight: thank you! ${need.preferred_name} is at ${need.address}. ${need.description}, ${byWhen(need.window_end, need.timezone)}.${withPartner} Text DONE and your hours when it's finished.`;
-  }
-
-  if (["NO", "N", "PASS"].includes(command) && assignment.status === "offered") {
-    transaction(db, () => {
-      db.prepare("UPDATE assignments SET status = 'declined', responded_at = ? WHERE id = ?").run(at, assignment.id);
-      db.prepare("UPDATE needs SET status = 'open' WHERE id = ?").run(assignment.need_id);
-    });
-    await offerNeed(deps, assignment.need_id);
-    return "Porchlight: no problem, we'll ask someone else. Thanks for letting us know.";
-  }
-
-  if (command === "DONE" && assignment.status === "accepted") {
-    const hours = Number.parseFloat(words[1] ?? "");
-    if (!Number.isFinite(hours) || hours <= 0 || hours > 12) return "Porchlight: how long did it take? Reply DONE and the hours, like DONE 1.5.";
-    const rounded = Math.round(hours * 4) / 4;
-    transaction(db, () => {
-      db.prepare("UPDATE assignments SET status = 'completed', completed_at = ?, hours = ?, partner_hours = ? WHERE id = ?").run(
-        at,
-        rounded,
-        assignment.partner_id ? rounded : null,
-        assignment.id,
-      );
-      db.prepare("UPDATE needs SET status = 'done', completed_at = ? WHERE id = ?").run(at, assignment.need_id);
-    });
-    return `Porchlight: logged ${rounded} hour${rounded === 1 ? "" : "s"}. Thank you for helping ${need.preferred_name}!`;
-  }
-
-  return REPLY_HELP;
 }
 
 /** Moves offers nobody answered in time on to the next volunteer. Returns how many expired. */

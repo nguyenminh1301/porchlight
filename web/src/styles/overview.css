@@ -81,3 +81,25 @@ a.btn, a.icon-btn { text-decoration: none; }
 }
 .next .chip { height: 28px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 400; }
 .live-chip--sample i { background: rgba(255, 255, 255, 0.7); box-shadow: none; }
+
+/* Alerts: the dashboard is where the coordinator hears about them, so they sit above everything else. */
+.al .card-head { flex-wrap: wrap; gap: 4px 16px; }
+.al-list { list-style: none; margin: 0; padding: 0; }
+.al-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.al-row:first-child { border-top: 0; padding-top: 4px; }
+.al-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.al-ic--emergency { background: var(--care-red-soft); color: var(--care-red); }
+.al-ic--urgent { background: var(--care-yellow-soft); color: var(--care-yellow); }
+.al-ic--missed { background: var(--sunk); color: var(--ink-muted); }
+.al-main { min-width: 0; }
+.al-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.al-top a { color: inherit; text-decoration: none; }
+.al-kind { font-weight: 600; font-size: 13px; }
+.al-row--emergency .al-kind { color: var(--care-red); }
+.al-row--urgent .al-kind { color: var(--care-yellow); }
+.al-msg { margin: 4px 0 0; overflow-wrap: anywhere; }
+.al-seen { white-space: nowrap; }
+@media (max-width: 640px) {
+  .al-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 10px; }
+  .al-seen { grid-column: 2; justify-self: start; }
+}

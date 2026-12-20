@@ -171,28 +171,9 @@ describe("Twilio call status and voicemail", () => {
 });
 
 describe("POST /twilio/sms", () => {
-  const sign = (params: Record<string, string>) => computeTwilioSignature("auth-token", "https://porchlight.test/twilio/sms", params);
-  const send = (server: FastifyInstance, params: Record<string, string>, signature = sign(params)) =>
-    server.inject({
-      method: "POST",
-      url: "/twilio/sms",
-      headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature },
-      payload: new URLSearchParams(params).toString(),
-    });
-
-  it("takes a volunteer's YES and answers in the reply", async () => {
+  it("is gone: Porchlight takes no text replies", async () => {
     const server = await appWith(phoneEnv);
-    const phone = (db.prepare("SELECT phone FROM volunteers WHERE id = 'ama'").get() as { phone: string }).phone;
-    const from = `+1${phone.replace(/\D/g, "")}`;
-    const response = await send(server, { From: from, Body: "Yes" });
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toMatch(/<Message>Porchlight: thank you! Raj is at .+<\/Message>/);
-    expect(db.prepare("SELECT status FROM needs WHERE id = 'n-raj-groceries'").get()).toEqual({ status: "assigned" });
-  });
-
-  it("refuses an unsigned text", async () => {
-    const server = await appWith(phoneEnv);
-    const response = await send(server, { From: "+15550100170", Body: "YES" }, "bad");
-    expect(response.statusCode).toBe(403);
+    const response = await server.inject({ method: "POST", url: "/twilio/sms", headers: { "content-type": "application/x-www-form-urlencoded" }, payload: "From=%2B1&Body=YES" });
+    expect(response.statusCode).toBe(404);
   });
 });

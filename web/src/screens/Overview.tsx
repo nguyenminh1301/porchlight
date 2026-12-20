@@ -21,6 +21,7 @@ interface OverviewData {
   weather: { nowLabel: string; lowLabel: string } | null;
   coldSnap: { lowLabel: string; extraCalls: number } | null;
   live: { callId: string; resident: Person; startedAt: string; line: string; sample: boolean; frozenSeconds: number | null } | null;
+  alerts: Array<{ id: string; kind: "emergency" | "urgent" | "missed"; label: string; resident: Person; message: string; when: string }>;
   stats: { callsFinished: number; callsTonight: number; needsWaiting: number; onShift: number; checkSoon: number };
   needs: Array<{
     id: string;
@@ -75,6 +76,16 @@ export function Overview() {
     }
   };
 
+  const markSeen = async (alertId: string) => {
+    setBusy(alertId);
+    try {
+      await postJson(`/api/alerts/${encodeURIComponent(alertId)}/seen`, {});
+      reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const liveChip = data.live ? (
     <span className={`live-chip${data.live.sample ? " live-chip--sample" : ""}`}>
       <i />
@@ -106,6 +117,37 @@ export function Overview() {
           </a>
         </div>
       </div>
+
+      {data.alerts.length ? (
+        <section className="card al" aria-label="Alerts">
+          <div className="card-head">
+            <h3>Alerts</h3>
+            <span className="who-sub">Porchlight sends no texts, so every alert waits here until you mark it seen.</span>
+          </div>
+          <ul className="al-list">
+            {data.alerts.map((alert) => (
+              <li className={`al-row al-row--${alert.kind}`} key={alert.id}>
+                <span className={`al-ic al-ic--${alert.kind}`}>
+                  <Icon name={alert.kind === "missed" ? "phone-off" : "alert"} size={20} />
+                </span>
+                <div className="al-main">
+                  <div className="al-top">
+                    <span className="al-kind">{alert.label}</span>
+                    <a className="who-name" href={`/residents/${alert.resident.id}`} onClick={linkClick(`/residents/${alert.resident.id}`)}>
+                      {alert.resident.name}
+                    </a>
+                    <span className="who-sub">{alert.when}</span>
+                  </div>
+                  <p className="al-msg">{alert.message}</p>
+                </div>
+                <button className="btn btn--ghost btn--sm al-seen" type="button" disabled={busy === alert.id} onClick={() => void markSeen(alert.id)}>
+                  Mark seen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {data.live ? (
         <section className="hero" aria-label="Live call">

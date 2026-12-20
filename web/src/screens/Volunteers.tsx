@@ -82,7 +82,7 @@ export function Volunteers() {
       <div className="head">
         <div>
           <h1>Volunteers</h1>
-          <p className="head-sub">Students in the club. Porchlight texts each need to the best fit, and a student replies YES to take it.</p>
+          <p className="head-sub">Students in the club. Porchlight suggests the best fit for each need, and you assign it on the Needs queue.</p>
         </div>
         <div className="head-actions desk-only">{exportButton("btn btn--ghost")}</div>
       </div>
@@ -221,7 +221,7 @@ export function Volunteers() {
               <h3>Hours to check</h3>
               {data.toCheck.length ? <span className="pill pill--next">{data.toCheck.length} new</span> : null}
             </div>
-            <p className="vl-lead">After a task, students text DONE and their hours. They count once you approve them.</p>
+            <p className="vl-lead">When a task is marked done, its hours show here. They count once you approve them.</p>
             {data.toCheck.length ? (
               <>
                 <ul className="reps">
@@ -235,7 +235,7 @@ export function Volunteers() {
                         </div>
                         <div className="who-sub">{report.task}</div>
                         <div className="rep-sms">
-                          <Icon name="message" size={14} />
+                          <Icon name="check" size={14} />
                           <span>{report.how}</span>
                         </div>
                         {reviewing ? (

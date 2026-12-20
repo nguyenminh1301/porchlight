@@ -41,7 +41,7 @@ describe("GET /api/schedule", () => {
     expect(items.find((item) => item.kind === "retry")).toMatchObject({ name: "Lan Tran", note: "No answer at 6:05 PM" });
     expect(items.find((item) => item.kind === "task")).toMatchObject({ name: "Wren \u2192 Asha Pillai", status: { text: "On the way" } });
     expect(body.following.title).toBe("Friday, Dec 18");
-    expect(body.following.items[0]).toMatchObject({ title: "Snow help for Maggie", time: "By 10 AM", line: "Texted to Theo, waiting for YES" });
+    expect(body.following.items[0]).toMatchObject({ title: "Snow help for Maggie", time: "By 10 AM", line: "Suggested Theo, waiting for you to assign" });
     expect(body.rules[1].text).toBe("No answer: Porchlight tries again 2 hours later, up to 2 times.");
   });
 

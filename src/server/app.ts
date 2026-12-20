@@ -65,7 +65,7 @@ export async function buildApp({
   const latency = new LatencyRecorder();
   const live = new LiveRegistry();
   const llm = gateway ?? createGateway(config, app.log);
-  const texts = sms ?? createSmsSender(config);
+  const texts = sms ?? createSmsSender();
   const dialer = new Dialer(config, db, placeCall);
   const club = db.prepare("SELECT timezone, weather_lat, weather_lng FROM clubs LIMIT 1").get() as
     | { timezone: string; weather_lat: number; weather_lng: number }
