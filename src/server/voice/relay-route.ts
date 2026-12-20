@@ -16,6 +16,7 @@ interface RelayContext {
   gateway: LlmGateway;
   latency: LatencyRecorder;
   sms: SmsSender;
+  now?: () => Date;
 }
 
 type RelayMessage =
@@ -55,7 +56,7 @@ function relayTransport(socket: WebSocket): SessionTransport {
   };
 }
 
-export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency, sms }: RelayContext): Promise<void> {
+export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency, sms, now = () => new Date() }: RelayContext): Promise<void> {
   app.get("/relay", { websocket: true, preValidation: twilioHandshakeGuard(config) }, (socket, request) => {
     const log = request.log.child({ route: "relay" });
     let call: RunningCall | undefined;
@@ -79,7 +80,7 @@ export async function registerRelayRoute(app: FastifyInstance, { config, db, gat
             return;
           }
           call = startCall(
-            { db, gateway, latency, sms, logger: log.child({ callId, callSid: setup.callSid }) },
+            { db, gateway, latency, sms, now, logger: log.child({ callId, callSid: setup.callSid }) },
             { callId, residentId: record.resident_id, channel: "phone", transport: relayTransport(socket), providerSid: setup.callSid },
           );
           log.info({ callId, callSid: setup.callSid }, "relay session started");

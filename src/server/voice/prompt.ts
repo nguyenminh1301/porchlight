@@ -47,6 +47,9 @@ export function systemPrompt({ persona, context, now, nextCall }: CallBrief): st
   } else {
     lines.push("2. There is nothing to follow up from earlier calls.");
   }
+  if (context?.coldSnap) {
+    lines.push(`   It is a cold snap: ${context.coldSnap.nowC} °C now and ${context.coldSnap.lowC} °C expected overnight. Ask about warmth first.`);
+  }
   const slots = (context?.checkinSlots ?? []).map((slot) => SLOT_QUESTIONS[slot] ?? slot);
   if (slots.length) {
     lines.push(

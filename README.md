@@ -12,11 +12,13 @@ Work in progress. `docs/MASTER_PLAN.md` lists the phases and what "done" means f
 
 | Area | State |
 |---|---|
-| Server and dashboard skeleton | In progress |
-| Voice calls (Twilio ConversationRelay) | Not started |
-| Memory, needs and safety guard | Not started |
-| Web call simulator | Not started |
-| Volunteer matching over SMS | Not started |
+| Server and dashboard skeleton | Done |
+| Voice calls (Twilio ConversationRelay) | Built, live test pending |
+| Memory, needs and safety guard | Done |
+| Web call simulator | Done |
+| Volunteer matching over SMS | Done |
+| Care levels, weather and call scheduler | Done |
+| Dashboard screens | In progress |
 
 ## Run it locally
 
@@ -36,6 +38,13 @@ npm start              # serves the API and the built dashboard on one port
 ```
 
 `GET /api/health` answers `{"status":"ok"}` when the server is up.
+
+Switches worth knowing (all in `.env.example`):
+
+- `DEMO_CLOCK=day0` starts the clock at 7:14 PM on the sample story's Thursday, so the dashboard matches the demo.
+- `WEATHER_SOURCE=sample` replays the story's cold snap; `open-meteo` uses the real forecast.
+- `AUTO_DIAL=true` lets the scheduler place calls when they fall due. It is off by default because every call rings `DEMO_DIAL_TO` and costs money.
+- Real texts go out only when `DEMO_SMS_TO` is set, and always to that number.
 
 To let Twilio reach a local server, expose it with a tunnel, for example `cloudflared tunnel --url http://localhost:3000`, and set `PUBLIC_BASE_URL` to the tunnel's address.
 
