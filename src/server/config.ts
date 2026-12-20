@@ -37,6 +37,8 @@ const configSchema = z.object({
   ADMIN_TOKEN: optionalString,
   /** Detect answering machines and leave a short generic message. Adds a few seconds before the greeting. */
   VOICEMAIL_DETECTION: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  /** Cap on browser simulator calls across all visitors, to bound model spend. */
+  SIMULATOR_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(60),
   MAX_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(6),
 });
 

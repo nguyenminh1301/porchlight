@@ -16,7 +16,7 @@ export interface CallBrief {
 }
 
 export function welcomeGreeting({ clubName, residentPreferredName }: CallPersona): string {
-  return `Hello ${residentPreferredName}, this is Porchlight, the ${clubName}'s AI assistant, calling for our regular check-in. Is now a good time for a quick chat?`;
+  return `Hi ${residentPreferredName}, it's Porchlight, the ${clubName}'s AI assistant. Is now a good time for a quick chat?`;
 }
 
 const SLOT_QUESTIONS: Record<string, string> = {

@@ -18,6 +18,11 @@ All notable changes to this project are recorded here.
 - The agent can raise an urgent coordinator alert for problems that are not emergencies.
 - Unanswered calls are marked and retried on the configured delay; when the retries are used up the coordinator is alerted. Optional voicemail detection leaves a message with no personal details.
 - Texts only go out when `DEMO_SMS_TO` is set, and always to that number, so the fictional sample numbers are never texted.
+- Browser call simulator over the `/simulator` WebSocket: the same session engine, memory, tools and emergency guard as a phone call, with tool events for a "behind the scenes" view; nothing is dialled or texted, and calls are capped per hour. `POST /api/simulator/no-answer` practises a missed call.
+
+### Changed
+
+- The opening line now matches the designs: "Hi Walt, it's Porchlight, the Elm Street Student Club's AI assistant. Is now a good time for a quick chat?"
 
 ### Fixed
 

@@ -40,9 +40,15 @@ export interface CallRunnerDeps {
   now?: () => Date;
 }
 
+export type ToolEvent =
+  | { kind: "tool"; tool: string; arguments: Record<string, unknown>; result: string }
+  | { kind: "emergency"; phrase: string };
+
 export interface RunningCall {
   session: CallSession;
   greeting: string;
+  /** What the agent knew at the start of the call. */
+  context: ReturnType<typeof getResidentContext>;
   /** Saves the call and starts the summary in the background. */
   finish(status?: "completed" | "failed"): Promise<void>;
 }
@@ -50,7 +56,17 @@ export interface RunningCall {
 /** Builds a session for a known resident and call, used by phone calls and the simulator alike. */
 export function startCall(
   deps: CallRunnerDeps,
-  input: { callId: string; residentId: string; channel: CallChannel; transport: SessionTransport; providerSid?: string },
+  input: {
+    callId: string;
+    residentId: string;
+    channel: CallChannel;
+    transport: SessionTransport;
+    providerSid?: string;
+    /** Told about every tool the agent used, for the simulator's "behind the scenes" panel. */
+    onEvent?: (event: ToolEvent) => void;
+    /** Text appears at once in the simulator, so it needs no time for a spoken goodbye. */
+    goodbyeDelayMs?: number;
+  },
 ): RunningCall {
   const { db, gateway, latency, logger, sms, now = () => new Date() } = deps;
   const settings = readSettings(db);
@@ -59,6 +75,33 @@ export function startCall(
   const greeting = welcomeGreeting(persona);
   const startedAt = now();
   markCallStarted(db, input.callId, input.providerSid ?? null, startedAt);
+
+  const tools = callToolbox({
+    db,
+    callId: input.callId,
+    residentId: input.residentId,
+    timezone: context.timezone,
+    now,
+    escalateUrgent: async (reason) => {
+      await escalate({ db, sms, logger, now }, { residentId: input.residentId, callId: input.callId, kind: "urgent", message: reason });
+    },
+  });
+  const toolbox = input.onEvent
+    ? {
+        definitions: tools.definitions,
+        async execute(name: string, rawArguments: string) {
+          const outcome = await tools.execute(name, rawArguments);
+          let args: Record<string, unknown> = {};
+          try {
+            args = JSON.parse(rawArguments || "{}") as Record<string, unknown>;
+          } catch {
+            args = {};
+          }
+          input.onEvent?.({ kind: "tool", tool: name, arguments: args, result: outcome.result });
+          return outcome;
+        },
+      }
+    : tools;
 
   const session = new CallSession({
     gateway,
@@ -70,19 +113,11 @@ export function startCall(
       nextCall: describeNextCall(context.callDays, context.callTime, startedAt, context.timezone),
     },
     greeting,
-    toolbox: callToolbox({
-      db,
-      callId: input.callId,
-      residentId: input.residentId,
-      timezone: context.timezone,
-      now,
-      escalateUrgent: async (reason) => {
-        await escalate({ db, sms, logger, now }, { residentId: input.residentId, callId: input.callId, kind: "urgent", message: reason });
-      },
-    }),
+    toolbox,
     safety: {
       guard: new EmergencyGuard(settings.emergencyPhrases, settings.emergencyExceptions),
       onEmergency: async (phrase) => {
+        input.onEvent?.({ kind: "emergency", phrase });
         await escalate(
           { db, sms, logger, now },
           { residentId: input.residentId, callId: input.callId, kind: "emergency", message: `Said "${phrase}" on the call and was told to call 911.` },
@@ -90,6 +125,7 @@ export function startCall(
       },
     },
     chatCapTurns: settings.chatCapTurns,
+    goodbyeDelayMs: input.goodbyeDelayMs === undefined ? undefined : () => input.goodbyeDelayMs!,
     channel: input.channel,
     latency,
     logger,
@@ -99,6 +135,7 @@ export function startCall(
   return {
     session,
     greeting,
+    context,
     async finish(status = "completed") {
       if (finished) return;
       finished = true;

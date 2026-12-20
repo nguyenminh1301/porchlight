@@ -63,7 +63,7 @@ describe("POST /api/calls", () => {
     expect(response.json()).toMatchObject({ callSid: "CA1", callId: expect.stringMatching(/^c-/) });
     expect(placed[0]).toMatchObject({ to: "+15550100001", from: "+15550100000" });
     expect(placed[0]?.twiml).toContain('url="wss://porchlight.test/relay"');
-    expect(placed[0]?.twiml).toContain("Hello Walt, this is Porchlight");
+    expect(placed[0]?.twiml).toContain("Hi Walt, it&apos;s Porchlight");
     expect(placed[0]?.twiml).toContain('<Parameter name="residentId" value="walt"/>');
   });
 
