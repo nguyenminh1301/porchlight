@@ -1,3 +1,4 @@
+import { REAL_NEED } from "../calls/repository.js";
 import type { FastifyInstance } from "fastify";
 import { json, type Database } from "../db/database.js";
 
@@ -57,7 +58,7 @@ export async function registerDashboardRoutes(app: FastifyInstance, { db }: { db
   /** What every screen's frame shows: club, coordinator, the live dot and the needs badge. */
   app.get("/api/shell", async () => {
     const club = db.prepare("SELECT name, coordinator_name FROM clubs LIMIT 1").get() as { name: string; coordinator_name: string } | undefined;
-    const waiting = db.prepare("SELECT count(*) AS n FROM needs WHERE status IN ('open', 'offered')").get() as { n: number };
+    const waiting = db.prepare(`SELECT count(*) AS n FROM needs WHERE status IN ('open', 'offered') AND ${REAL_NEED}`).get() as { n: number };
     const live = db.prepare("SELECT count(*) AS n FROM calls WHERE status = 'in_progress' AND channel = 'phone'").get() as { n: number };
     return {
       clubName: club?.name ?? "Porchlight",

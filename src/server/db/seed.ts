@@ -69,8 +69,8 @@ export function loadSampleData(db: Database, sample: SampleData, { now = new Dat
 
     const insertCall = db.prepare(`INSERT INTO calls (id, resident_id, channel, trigger, status, scheduled_for, started_at, ended_at, duration_s)
       VALUES (?, ?, 'phone', ?, ?, ?, ?, ?, ?)`);
-    const insertSummary = db.prepare(`INSERT INTO call_summaries (call_id, resident_id, summary, checkin, follow_ups, facts, mood, urgency,
-      verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`);
+    const insertSummary = db.prepare(`INSERT INTO call_summaries (call_id, resident_id, summary, checkin, follow_ups, facts, risks, mood, urgency,
+      verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`);
     const insertCheckin = db.prepare("INSERT INTO call_checkins (call_id, slot, value, created_at) VALUES (?, ?, ?, ?)");
     const callIdsByResidentDay = new Map<string, string>();
 
@@ -85,7 +85,7 @@ export function loadSampleData(db: Database, sample: SampleData, { now = new Dat
       if (call.summary && call.status !== "scheduled") {
         const checkin = Object.fromEntries(call.checkins.map((item) => [item.slot, item.value]));
         insertSummary.run(id, call.resident, call.summary, JSON.stringify(checkin), JSON.stringify(call.followUps),
-          JSON.stringify(call.facts), call.mood ?? null, call.urgency ?? null, ended ?? scheduled);
+          JSON.stringify(call.facts), JSON.stringify(call.risks), call.mood ?? null, call.urgency ?? null, ended ?? scheduled);
       }
       for (const item of call.checkins) insertCheckin.run(id, item.slot, item.value, scheduled);
     };
@@ -142,16 +142,16 @@ export function generatedCalls(sample: SampleData, day0: { year: number; month: 
     for (const day of pastDays.reverse()) {
       calls.push({
         resident: resident.id, day, time: resident.callTime, durationMin: 8, status: "completed", trigger: "scheduled",
-        mood: "good", urgency: "none", summary: "Friendly check-in. Doing well, nothing needed.", followUps: [], facts: fact, checkins: [],
+        mood: "good", urgency: "none", summary: "Friendly check-in. Doing well, nothing needed.", followUps: [], facts: fact, risks: [], checkins: [],
       });
     }
     if (laterTonight.has(resident.id)) {
-      calls.push({ resident: resident.id, day: 0, time: resident.callTime, status: "scheduled", trigger: "scheduled", followUps: [], facts: [], checkins: [] });
+      calls.push({ resident: resident.id, day: 0, time: resident.callTime, status: "scheduled", trigger: "scheduled", followUps: [], facts: [], risks: [], checkins: [] });
     } else {
       const time = resident.callTime > "19:10" ? "19:10" : resident.callTime;
       calls.push({
         resident: resident.id, day: 0, time, durationMin: 7, status: "completed", trigger: "scheduled",
-        mood: "good", urgency: "none", summary: "Friendly check-in. Doing well, nothing needed.", followUps: [], facts: [], checkins: [],
+        mood: "good", urgency: "none", summary: "Friendly check-in. Doing well, nothing needed.", followUps: [], facts: [], risks: [], checkins: [],
       });
     }
   }

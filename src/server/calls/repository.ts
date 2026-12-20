@@ -73,3 +73,6 @@ export function transcriptFromHistory(history: ChatMessage[], startedAt: Date): 
     return [];
   });
 }
+
+/** SQL condition for needs that did not come from a practice call in the simulator (alias the table as needs or n). */
+export const REAL_NEED = "NOT EXISTS (SELECT 1 FROM calls practice WHERE practice.id = call_id AND practice.channel = 'simulator')";

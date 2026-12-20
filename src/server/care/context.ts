@@ -1,5 +1,6 @@
 import { json, type Database } from "../db/database.js";
 import type { Settings } from "../db/settings.js";
+import { isColdSnap, latestForecast } from "../weather/state.js";
 
 export interface ResidentContext {
   residentId: string;
@@ -16,6 +17,8 @@ export interface ResidentContext {
   recall: { followUp: string | null; facts: string[]; lastCallSummary: string | null };
   openNeeds: Array<{ type: string; description: string; status: string; windowEnd: string | null }>;
   checkinSlots: string[];
+  /** Set during a cold snap; warmth then comes first in the check-in. */
+  coldSnap: { nowC: number; lowC: number } | null;
 }
 
 interface ResidentRow {
@@ -68,6 +71,8 @@ export function getResidentContext(db: Database, residentId: string, settings: S
     )
     .all(residentId) as Array<{ type: string; description: string; status: string; window_end: string | null }>;
 
+  const forecast = latestForecast(db);
+  const cold = isColdSnap(forecast, settings);
   return {
     residentId: resident.id,
     name: resident.name,
@@ -84,6 +89,7 @@ export function getResidentContext(db: Database, residentId: string, settings: S
       lastCallSummary: latest?.summary ?? null,
     },
     openNeeds: openNeeds.map((need) => ({ type: need.type, description: need.description, status: need.status, windowEnd: need.window_end })),
-    checkinSlots: settings.checkinSlots,
+    checkinSlots: cold ? ["warmth", ...settings.checkinSlots.filter((slot) => slot !== "warmth")] : settings.checkinSlots,
+    coldSnap: cold && forecast ? { nowC: forecast.nowC, lowC: forecast.minNext48hC } : null,
   };
 }

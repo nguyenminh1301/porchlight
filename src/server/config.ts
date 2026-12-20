@@ -37,6 +37,12 @@ const configSchema = z.object({
   ADMIN_TOKEN: optionalString,
   /** Detect answering machines and leave a short generic message. Adds a few seconds before the greeting. */
   VOICEMAIL_DETECTION: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  /** Dial scheduled calls when they fall due. Off by default: every call rings DEMO_DIAL_TO and costs money. */
+  AUTO_DIAL: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  /** "sample" replays the cold snap from the sample story; "open-meteo" uses the real forecast. */
+  WEATHER_SOURCE: z.enum(["sample", "open-meteo"]).default("sample"),
+  /** "day0" starts the clock at 7:14 PM on the sample story's Thursday, then lets it run. */
+  DEMO_CLOCK: z.enum(["off", "day0"]).default("off"),
   /** Cap on browser simulator calls across all visitors, to bound model spend. */
   SIMULATOR_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(60),
   MAX_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(6),

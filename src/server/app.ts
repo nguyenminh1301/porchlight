@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
+import type { Clock } from "./clock.js";
 import type { Config } from "./config.js";
 import type { Database } from "./db/database.js";
 import { loadSampleData, readSampleFile } from "./db/seed.js";
@@ -10,11 +11,13 @@ import { Dialer } from "./calls/dialer.js";
 import { createGateway, type LlmGateway } from "./llm/gateway.js";
 import { registerCallRoutes } from "./routes/calls.js";
 import { registerDashboardRoutes } from "./routes/dashboard.js";
+import { Scheduler } from "./scheduler/scheduler.js";
 import { createSmsSender, type SmsSender } from "./sms/sender.js";
 import type { createOutboundCall } from "./twilio/calls.js";
 import { LatencyRecorder } from "./voice/latency.js";
 import { registerRelayRoute } from "./voice/relay-route.js";
 import { registerSimulatorRoutes } from "./voice/simulator-route.js";
+import { OpenMeteoForecast, SampleForecast, type ForecastSource } from "./weather/forecast.js";
 
 export interface AppOptions {
   config: Config;
@@ -27,14 +30,46 @@ export interface AppOptions {
   /** Path of seed/sample.json, used by the demo reset endpoint. */
   samplePath?: string;
   sms?: SmsSender;
+  /** The server's clock; see DEMO_CLOCK. */
+  now?: Clock;
+  /** Where the forecast comes from. Defaults to WEATHER_SOURCE. */
+  weather?: ForecastSource;
+  /** Runs the background scheduler. Off in tests, which drive the tick themselves. */
+  runScheduler?: boolean;
 }
 
-export async function buildApp({ config, webRoot, startedAt = new Date(), gateway, placeCall, db, samplePath, sms }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  config,
+  webRoot,
+  startedAt = new Date(),
+  gateway,
+  placeCall,
+  db,
+  samplePath,
+  sms,
+  now = () => new Date(),
+  weather,
+  runScheduler = false,
+}: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL } });
   const latency = new LatencyRecorder();
   const llm = gateway ?? createGateway(config, app.log);
   const texts = sms ?? createSmsSender(config);
   const dialer = new Dialer(config, db, placeCall);
+  const club = db.prepare("SELECT timezone, weather_lat, weather_lng FROM clubs LIMIT 1").get() as
+    | { timezone: string; weather_lat: number; weather_lng: number }
+    | undefined;
+  const timeZone = club?.timezone ?? "America/Toronto";
+  const forecastSource =
+    weather ??
+    (config.WEATHER_SOURCE === "open-meteo" && club
+      ? new OpenMeteoForecast({ lat: club.weather_lat, lng: club.weather_lng, timeZone }, { now })
+      : new SampleForecast(timeZone, now));
+  const scheduler = new Scheduler({ db, sms: texts, dialer, weather: forecastSource, logger: app.log, now, autoDial: config.AUTO_DIAL });
+  if (runScheduler) {
+    scheduler.start();
+    app.addHook("onClose", async () => scheduler.stop());
+  }
 
   await app.register(fastifyWebsocket);
 
@@ -48,13 +83,15 @@ export async function buildApp({ config, webRoot, startedAt = new Date(), gatewa
   app.post("/api/demo/reset", async (request, reply) => {
     if (!hasAdminToken(config, request)) return reply.code(401).send({ error: "Admin token required" });
     if (!samplePath) return reply.code(503).send({ error: "Sample data is not available" });
-    return loadSampleData(db, readSampleFile(samplePath));
+    const result = loadSampleData(db, readSampleFile(samplePath), { now: now() });
+    await scheduler.tick();
+    return result;
   });
 
-  await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts });
+  await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts, now });
   await registerDashboardRoutes(app, { db });
-  await registerSimulatorRoutes(app, { config, db, gateway: llm, latency });
-  await registerCallRoutes(app, { config, db, latency, dialer, sms: texts });
+  await registerSimulatorRoutes(app, { config, db, gateway: llm, latency, now });
+  await registerCallRoutes(app, { config, db, latency, dialer, sms: texts, now });
 
   if (webRoot && existsSync(webRoot)) {
     await app.register(fastifyStatic, { root: webRoot, wildcard: false });

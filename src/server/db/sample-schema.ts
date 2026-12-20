@@ -81,6 +81,7 @@ export const sampleSchema = z.object({
       summary: z.string().optional(),
       followUps: z.array(z.string()).default([]),
       facts: z.array(z.string()).default([]),
+      risks: z.array(z.string()).max(3).default([]),
       checkins: z.array(z.object({ slot: z.string(), value: z.string() })).default([]),
     }),
   ),

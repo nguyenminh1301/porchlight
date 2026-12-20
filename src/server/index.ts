@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
+import { createClock } from "./clock.js";
 import { loadConfig } from "./config.js";
 import { openDatabase } from "./db/database.js";
 import { loadSampleData, readSampleFile } from "./db/seed.js";
@@ -11,10 +12,12 @@ const samplePath = fileURLToPath(new URL("../../seed/sample.json", import.meta.u
 
 const db = openDatabase(config.DATABASE_PATH);
 seedSettings(db);
+const sample = readSampleFile(samplePath);
+const now = createClock(config, sample.club.timezone);
 const residents = db.prepare("SELECT count(*) AS n FROM residents").get() as { n: number };
-if (config.SEED_SAMPLE_DATA && residents.n === 0) loadSampleData(db, readSampleFile(samplePath));
+if (config.SEED_SAMPLE_DATA && residents.n === 0) loadSampleData(db, sample, { now: now() });
 
-const app = await buildApp({ config, webRoot, db, samplePath });
+const app = await buildApp({ config, webRoot, db, samplePath, now, runScheduler: true });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");
