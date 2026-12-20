@@ -10,6 +10,7 @@ import { escalate } from "../safety/escalation.js";
 import { EmergencyGuard } from "../safety/guard.js";
 import type { SmsSender } from "../sms/sender.js";
 import type { LatencyRecorder } from "./latency.js";
+import type { LiveRegistry } from "./live-registry.js";
 import { welcomeGreeting } from "./prompt.js";
 import { CallSession, type SessionLogger, type SessionTransport } from "./session.js";
 import { callToolbox, describeNow } from "./toolbox.js";
@@ -39,6 +40,8 @@ export interface CallRunnerDeps {
   logger: SessionLogger;
   sms: SmsSender;
   now?: () => Date;
+  /** Follows phone calls for the Live call screen. */
+  live?: LiveRegistry;
 }
 
 export type ToolEvent =
@@ -53,6 +56,8 @@ export interface RunningCall {
   context: ReturnType<typeof getResidentContext>;
   /** Saves the call and starts the summary in the background. */
   finish(status?: "completed" | "failed"): Promise<void>;
+  /** Hands the resident's words to the session, noting them for the Live call screen. */
+  hear(text: string): Promise<void>;
 }
 
 /** Builds a session for a known resident and call, used by phone calls and the simulator alike. */
@@ -71,12 +76,27 @@ export function startCall(
   },
 ): RunningCall {
   const { db, gateway, latency, logger, sms, now = () => new Date() } = deps;
+  const live = input.channel === "phone" ? deps.live : undefined;
   const settings = readSettings(db);
   const context = getResidentContext(db, input.residentId, settings);
   const persona = { clubName: context.clubName, residentPreferredName: context.preferredName };
   const greeting = welcomeGreeting(persona);
   const startedAt = now();
   markCallStarted(db, input.callId, input.providerSid ?? null, startedAt);
+  if (live) {
+    live.start(input.callId);
+    live.agentText(input.callId, greeting, true, startedAt);
+  }
+  const transport: SessionTransport = live
+    ? {
+        ...input.transport,
+        sendText: (token, last, options) => {
+          live.agentText(input.callId, token, last, now());
+          input.transport.sendText(token, last, options);
+        },
+        end: (reason) => input.transport.end(reason),
+      }
+    : input.transport;
 
   const tools = callToolbox({
     db,
@@ -110,14 +130,20 @@ export function startCall(
         }
         input.onEvent({ kind: "tool", tool: name, arguments: args, result: outcome.result });
       }
-      if (outcome.needId) afterNeed(outcome.needId);
+      if (outcome.needId) {
+        live?.event(input.callId, `Need logged: ${String(JSON.parse(rawArguments || "{}").description ?? "a request")}`, "list-checks", "pine", now());
+        afterNeed(outcome.needId);
+      }
+      if (name === "escalate_urgent" && live) {
+        live.event(input.callId, "Coordinator alerted", "alert", "red", now());
+      }
       return outcome;
     },
   };
 
   const session = new CallSession({
     gateway,
-    transport: input.transport,
+    transport,
     brief: {
       persona,
       context,
@@ -130,6 +156,7 @@ export function startCall(
       guard: new EmergencyGuard(settings.emergencyPhrases, settings.emergencyExceptions),
       onEmergency: async (phrase) => {
         input.onEvent?.({ kind: "emergency", phrase });
+        live?.event(input.callId, `Emergency words heard: \u201c${phrase}\u201d. Porchlight told them to call 911`, "alert", "red", now());
         await escalate(
           { db, sms, logger, now },
           { residentId: input.residentId, callId: input.callId, kind: "emergency", message: `Said "${phrase}" on the call and was told to call 911.` },
@@ -148,10 +175,15 @@ export function startCall(
     session,
     greeting,
     context,
+    async hear(text: string) {
+      live?.residentText(input.callId, text, now());
+      await session.handlePrompt(text);
+    },
     async finish(status = "completed") {
       if (finished) return;
       finished = true;
       await session.close();
+      live?.end(input.callId);
       markCallFinished(db, input.callId, { status, endReason: session.reason, transcript: transcriptFromHistory(session.history, startedAt) }, now());
       void runPostCall(db, gateway, input.callId).catch((error: unknown) => logger.error({ callId: input.callId, error: String(error) }, "post-call summary failed"));
     },

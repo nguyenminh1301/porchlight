@@ -82,6 +82,17 @@ export const sampleSchema = z.object({
       followUps: z.array(z.string()).default([]),
       facts: z.array(z.string()).default([]),
       risks: z.array(z.string()).max(3).default([]),
+      transcript: z
+        .array(
+          z.object({
+            time: localTime,
+            speaker: z.enum(["agent", "resident", "event"]),
+            text: z.string(),
+            icon: z.string().optional(),
+            tone: z.enum(["red", "pine"]).optional(),
+          }),
+        )
+        .default([]),
       checkins: z.array(z.object({ slot: z.string(), value: z.string() })).default([]),
     }),
   ),

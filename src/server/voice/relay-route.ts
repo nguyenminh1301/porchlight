@@ -8,6 +8,7 @@ import type { SmsSender } from "../sms/sender.js";
 import { candidateUrls, isValidTwilioSignature } from "../twilio/signature.js";
 import { startCall, type RunningCall } from "./call-runner.js";
 import type { LatencyRecorder } from "./latency.js";
+import type { LiveRegistry } from "./live-registry.js";
 import type { SessionTransport } from "./session.js";
 
 interface RelayContext {
@@ -17,6 +18,7 @@ interface RelayContext {
   latency: LatencyRecorder;
   sms: SmsSender;
   now?: () => Date;
+  live?: LiveRegistry;
 }
 
 type RelayMessage =
@@ -56,7 +58,7 @@ function relayTransport(socket: WebSocket): SessionTransport {
   };
 }
 
-export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency, sms, now = () => new Date() }: RelayContext): Promise<void> {
+export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency, sms, live, now = () => new Date() }: RelayContext): Promise<void> {
   app.get("/relay", { websocket: true, preValidation: twilioHandshakeGuard(config) }, (socket, request) => {
     const log = request.log.child({ route: "relay" });
     let call: RunningCall | undefined;
@@ -80,7 +82,7 @@ export async function registerRelayRoute(app: FastifyInstance, { config, db, gat
             return;
           }
           call = startCall(
-            { db, gateway, latency, sms, now, logger: log.child({ callId, callSid: setup.callSid }) },
+            { db, gateway, latency, sms, now, live, logger: log.child({ callId, callSid: setup.callSid }) },
             { callId, residentId: record.resident_id, channel: "phone", transport: relayTransport(socket), providerSid: setup.callSid },
           );
           log.info({ callId, callSid: setup.callSid }, "relay session started");
@@ -89,7 +91,7 @@ export async function registerRelayRoute(app: FastifyInstance, { config, db, gat
         case "prompt": {
           const prompt = message as Extract<RelayMessage, { type: "prompt" }>;
           if (prompt.last === false || !prompt.voicePrompt) break;
-          void call?.session.handlePrompt(prompt.voicePrompt);
+          void call?.hear(prompt.voicePrompt);
           break;
         }
         case "interrupt": {
