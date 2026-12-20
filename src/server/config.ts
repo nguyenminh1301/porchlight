@@ -18,6 +18,8 @@ const configSchema = z.object({
 
   LLM_PROFILE: z.enum(["dev", "showcase"]).default("dev"),
   LLM_FIRST_TOKEN_BUDGET_MS: z.coerce.number().int().positive().default(1200),
+  /** Longest silence from the model before a turn is given up and the caller hears an apology. */
+  LLM_REPLY_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   GEMINI_REASONING_EFFORT: z.enum(["default", "minimal", "low", "medium", "high"]).default("low"),

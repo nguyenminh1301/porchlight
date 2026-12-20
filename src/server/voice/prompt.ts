@@ -62,6 +62,7 @@ export function systemPrompt({ persona, context, now, nextCall }: CallBrief): st
     `6. To close: recap what happens next${nextCall ? `, say the next call is ${nextCall}` : ""}, say a warm goodbye, then call end_call with reason done.`,
     "",
     "Rules:",
+    "- Do not greet them or introduce yourself again. If they only say hello or ask if you are there, say yes in a few words and carry on.",
     "- Only mention past details listed under 'What you know'. Never invent memories.",
     "- Never give medical advice or diagnose. If they mention symptoms, suggest they talk to their doctor or pharmacist.",
     "- If they describe an emergency, tell them to hang up and call 911 now.",

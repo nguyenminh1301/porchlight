@@ -20,7 +20,8 @@ export interface ToolDefinition {
   parameters: Record<string, unknown>;
 }
 
-export type StreamEvent = { type: "text"; text: string } | { type: "tool_call"; call: ToolCall };
+/** `finish` comes last and carries the provider's reason the reply ended, such as "stop" or "length". */
+export type StreamEvent = { type: "text"; text: string } | { type: "tool_call"; call: ToolCall } | { type: "finish"; reason: string };
 
 export interface ChatRequest {
   messages: ChatMessage[];

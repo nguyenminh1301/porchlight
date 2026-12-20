@@ -73,6 +73,21 @@ describe("CallSession", () => {
     expect(sent.at(-1)?.token).toMatch(/say it again/);
   });
 
+  it("apologizes when the model sends back an empty reply", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [{ type: "finish", reason: "length" }] }]);
+    const { session, sent } = setup(provider);
+    await session.handlePrompt("Hello?");
+    expect(sent.at(-1)).toMatchObject({ last: true });
+    expect(sent.at(-1)?.token).toMatch(/say it again/);
+  });
+
+  it("asks for room beyond the spoken reply, since thinking uses the same limit", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("Hi.")] }]);
+    const { session } = setup(provider);
+    await session.handlePrompt("Hello?");
+    expect(provider.requests[0]?.maxTokens).toBeGreaterThanOrEqual(1024);
+  });
+
   it("estimates longer goodbyes as taking longer to speak", () => {
     expect(estimateSpeechMs("Bye.")).toBeLessThan(estimateSpeechMs("Thank you so much for the lovely chat, Maggie, talk soon."));
   });

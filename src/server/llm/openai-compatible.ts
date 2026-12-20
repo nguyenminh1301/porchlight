@@ -9,6 +9,8 @@ export interface OpenAiCompatibleOptions {
   /** Provider-specific fields merged into every request body. */
   extraBody?: Record<string, unknown>;
   fetchImpl?: typeof fetch;
+  /** Gets one line per request with its timings, so slow turns can be traced in the logs. */
+  log?: (details: Record<string, unknown>, message: string) => void;
 }
 
 interface StreamChunk {
@@ -54,7 +56,9 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   }
 
   async *streamChat(request: ChatRequest): AsyncIterable<StreamEvent> {
-    const { baseUrl, apiKey, model, extraBody, fetchImpl = fetch } = this.options;
+    const { baseUrl, apiKey, model, extraBody, fetchImpl = fetch, log } = this.options;
+    const sentAt = performance.now();
+    const since = () => Math.round(performance.now() - sentAt);
     const body: Record<string, unknown> = {
       model,
       stream: true,
@@ -79,6 +83,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         signal: request.signal,
       });
     let response = await post();
+    let headersMs = since();
     let detail = "";
     if (response.status === 400 && "reasoning_effort" in body) {
       detail = await response.text().catch(() => "");
@@ -87,21 +92,31 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         this.dropReasoning = true;
         delete body.reasoning_effort;
         response = await post();
+        headersMs = since();
         detail = "";
       }
     }
     if (!response.ok || !response.body) {
       if (!detail) detail = await response.text().catch(() => "");
+      log?.({ provider: this.name, model, status: response.status, headersMs }, "LLM request failed");
       throw new Error(`${this.name} returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
     }
 
     const pending = new Map<number, ToolCall>();
+    let finishReason = "";
+    let firstChunkMs: number | undefined;
+    let chars = 0;
     for await (const data of readSseData(response.body)) {
+      firstChunkMs ??= since();
       if (data === "[DONE]") break;
       const chunk = JSON.parse(data) as StreamChunk;
       const choice = chunk.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
       const delta = choice?.delta;
-      if (delta?.content) yield { type: "text", text: delta.content };
+      if (delta?.content) {
+        chars += delta.content.length;
+        yield { type: "text", text: delta.content };
+      }
       for (const part of delta?.tool_calls ?? []) {
         const call = pending.get(part.index) ?? { id: "", name: "", arguments: "" };
         if (part.id) call.id = part.id;
@@ -113,5 +128,10 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     for (const [index, call] of [...pending.entries()].sort(([a], [b]) => a - b)) {
       yield { type: "tool_call", call: { ...call, id: call.id || `call_${index}` } };
     }
+    log?.(
+      { provider: this.name, model, status: response.status, headersMs, firstChunkMs, totalMs: since(), finishReason, chars, toolCalls: pending.size },
+      "LLM request done",
+    );
+    yield { type: "finish", reason: finishReason || "unknown" };
   }
 }

@@ -15,9 +15,12 @@ export interface StreamMeta {
 
 export interface GatewayLogger {
   warn(details: Record<string, unknown>, message: string): void;
+  info?(details: Record<string, unknown>, message: string): void;
 }
 
 const TIMED_OUT = Symbol("timed out");
+/** Longest wait for the next piece of a reply before the call is given up, so a turn can never hang. */
+export const DEFAULT_REPLY_TIMEOUT_MS = 12_000;
 
 export class LlmGateway {
   constructor(
@@ -25,6 +28,7 @@ export class LlmGateway {
     private readonly firstTokenBudgetMs: number,
     private readonly logger: GatewayLogger,
     private readonly now: () => number = () => performance.now(),
+    private readonly replyTimeoutMs: number = DEFAULT_REPLY_TIMEOUT_MS,
   ) {}
 
   providersFor(purpose: LlmPurpose): LlmProvider[] {
@@ -53,7 +57,7 @@ export class LlmGateway {
 
       let first: IteratorResult<StreamEvent> | typeof TIMED_OUT;
       try {
-        first = isLast ? await iterator.next() : await this.withBudget(iterator.next());
+        first = isLast ? await this.withReplyTimeout(iterator.next(), attempt, provider.name) : await this.withBudget(iterator.next());
       } catch (error) {
         request.signal?.removeEventListener("abort", forwardAbort);
         if (request.signal?.aborted || isLast) throw error;
@@ -76,7 +80,7 @@ export class LlmGateway {
       try {
         if (!first.done) yield first.value;
         for (;;) {
-          const next = await iterator.next();
+          const next = await this.withReplyTimeout(iterator.next(), attempt, provider.name);
           if (next.done) return;
           yield next.value;
         }
@@ -96,10 +100,22 @@ export class LlmGateway {
     return { text, meta };
   }
 
+  /** Rejects, and stops the request, when the provider sends nothing for too long. */
+  private async withReplyTimeout<T>(promise: Promise<T>, attempt: AbortController, provider: string): Promise<T> {
+    const result = await this.withLimit(promise, this.replyTimeoutMs);
+    if (result !== TIMED_OUT) return result;
+    attempt.abort();
+    throw new Error(`${provider} sent nothing for ${this.replyTimeoutMs / 1000} s`);
+  }
+
   private withBudget<T>(promise: Promise<T>): Promise<T | typeof TIMED_OUT> {
+    return this.withLimit(promise, this.firstTokenBudgetMs);
+  }
+
+  private withLimit<T>(promise: Promise<T>, limitMs: number): Promise<T | typeof TIMED_OUT> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
-      timer = setTimeout(() => resolve(TIMED_OUT), this.firstTokenBudgetMs);
+      timer = setTimeout(() => resolve(TIMED_OUT), limitMs);
     });
     promise.catch(() => undefined);
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
@@ -114,6 +130,7 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_MODEL,
         extraBody: config.GEMINI_REASONING_EFFORT === "default" ? {} : { reasoning_effort: config.GEMINI_REASONING_EFFORT },
+        log: (details, message) => logger.info?.(details, message),
       })
     : undefined;
   const deepseek = config.DEEPSEEK_API_KEY
@@ -122,6 +139,7 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
         baseUrl: config.DEEPSEEK_BASE_URL,
         apiKey: config.DEEPSEEK_API_KEY,
         model: config.DEEPSEEK_MODEL,
+        log: (details, message) => logger.info?.(details, message),
       })
     : undefined;
   const list = (...providers: Array<LlmProvider | undefined>) =>
@@ -132,5 +150,5 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
     config.LLM_PROFILE === "showcase"
       ? { conversation: list(deepseek, gemini), summary: list(gemini, deepseek), verification: list(deepseek, gemini) }
       : { conversation: list(gemini), summary: list(gemini), verification: list(gemini) };
-  return new LlmGateway(routes, config.LLM_FIRST_TOKEN_BUDGET_MS, logger);
+  return new LlmGateway(routes, config.LLM_FIRST_TOKEN_BUDGET_MS, logger, undefined, config.LLM_REPLY_TIMEOUT_MS);
 }
