@@ -1,5 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config.js";
 import { createOutboundCall, relayTwiml } from "../twilio/calls.js";
@@ -7,6 +6,7 @@ import { candidateUrls, isValidTwilioSignature } from "../twilio/signature.js";
 import type { LatencyRecorder } from "../voice/latency.js";
 import { welcomeGreeting } from "../voice/prompt.js";
 import { CLUB_NAME } from "../voice/relay-route.js";
+import { hasAdminToken } from "./admin.js";
 
 interface CallsContext {
   config: Config;
@@ -18,14 +18,6 @@ interface CallsContext {
 const startCallBody = z.object({
   preferredName: z.string().trim().min(1).max(40).default("Maggie"),
 });
-
-function hasAdminToken(config: Config, request: FastifyRequest): boolean {
-  if (!config.ADMIN_TOKEN) return true;
-  const header = request.headers.authorization ?? "";
-  const expected = Buffer.from(`Bearer ${config.ADMIN_TOKEN}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
 
 export async function registerCallRoutes(app: FastifyInstance, context: CallsContext): Promise<void> {
   const { config, latency, placeCall = createOutboundCall, now = Date.now } = context;

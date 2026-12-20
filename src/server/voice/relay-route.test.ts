@@ -1,3 +1,4 @@
+import { openDatabase } from "../db/database.js";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import type { FastifyInstance } from "fastify";
@@ -15,7 +16,7 @@ afterEach(async () => {
 
 async function start(provider: FakeProvider) {
   const gateway = new LlmGateway({ conversation: [provider], summary: [provider], verification: [provider] }, 1000, silentLogger);
-  app = await buildApp({
+  app = await buildApp({ db: openDatabase(":memory:"),
     config: loadConfig({ NODE_ENV: "test", PUBLIC_BASE_URL: "https://porchlight.test", TWILIO_AUTH_TOKEN: "auth-token" }),
     gateway,
   });

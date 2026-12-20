@@ -12,6 +12,10 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   PUBLIC_BASE_URL: optionalString.pipe(z.url().optional()),
 
+  DATABASE_PATH: z.string().default("data/porchlight.db"),
+  /** Load the sample data when the database has no residents yet. */
+  SEED_SAMPLE_DATA: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
+
   LLM_PROFILE: z.enum(["dev", "showcase"]).default("dev"),
   LLM_FIRST_TOKEN_BUDGET_MS: z.coerce.number().int().positive().default(1200),
   GEMINI_API_KEY: optionalString,
