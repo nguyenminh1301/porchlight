@@ -113,7 +113,7 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
         baseUrl: config.GEMINI_BASE_URL,
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_MODEL,
-        extraBody: { reasoning_effort: config.GEMINI_REASONING_EFFORT },
+        extraBody: config.GEMINI_REASONING_EFFORT === "default" ? {} : { reasoning_effort: config.GEMINI_REASONING_EFFORT },
       })
     : undefined;
   const deepseek = config.DEEPSEEK_API_KEY

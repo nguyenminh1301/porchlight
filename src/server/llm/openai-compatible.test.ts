@@ -56,4 +56,34 @@ describe("OpenAiCompatibleProvider", () => {
     };
     await expect(run()).rejects.toThrow(/deepseek returned HTTP 429/);
   });
+
+  it("drops a thinking level the model refuses and keeps it off for later requests", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      bodies.push(body);
+      if ("reasoning_effort" in body) {
+        return new Response('{"error":{"message":"Thinking level MINIMAL is not supported for this model."}}', { status: 400 });
+      }
+      return sseResponse([{ choices: [{ delta: { content: "Hello" } }] }, "[DONE]"]);
+    }) as unknown as typeof fetch;
+    const provider = new OpenAiCompatibleProvider({ name: "gemini", baseUrl: "https://x.test", apiKey: "k", model: "m", extraBody: { reasoning_effort: "minimal" }, fetchImpl });
+    const collect = async () => {
+      const events: StreamEvent[] = [];
+      for await (const event of provider.streamChat({ messages: [{ role: "user", content: "Hi" }] })) events.push(event);
+      return events;
+    };
+    expect(await collect()).toEqual([{ type: "text", text: "Hello" }]);
+    expect(await collect()).toEqual([{ type: "text", text: "Hello" }]);
+    expect(bodies.map((body) => "reasoning_effort" in body)).toEqual([true, false, false]);
+  });
+
+  it("still reports other bad requests", async () => {
+    const fetchImpl = (async () => new Response("bad tools", { status: 400 })) as unknown as typeof fetch;
+    const provider = new OpenAiCompatibleProvider({ name: "gemini", baseUrl: "https://x.test", apiKey: "k", model: "m", extraBody: { reasoning_effort: "low" }, fetchImpl });
+    const run = async () => {
+      for await (const event of provider.streamChat({ messages: [] })) void event;
+    };
+    await expect(run()).rejects.toThrow(/gemini returned HTTP 400: bad tools/);
+  });
 });

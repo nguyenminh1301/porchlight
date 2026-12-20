@@ -20,7 +20,7 @@ const configSchema = z.object({
   LLM_FIRST_TOKEN_BUDGET_MS: z.coerce.number().int().positive().default(1200),
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
-  GEMINI_REASONING_EFFORT: z.enum(["minimal", "low", "medium", "high"]).default("minimal"),
+  GEMINI_REASONING_EFFORT: z.enum(["default", "minimal", "low", "medium", "high"]).default("low"),
   GEMINI_BASE_URL: z.url().default("https://generativelanguage.googleapis.com/v1beta/openai"),
   DEEPSEEK_API_KEY: optionalString,
   DEEPSEEK_MODEL: z.string().default("deepseek-chat"),
