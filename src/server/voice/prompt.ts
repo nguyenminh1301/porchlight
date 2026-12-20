@@ -1,27 +1,78 @@
+import type { ResidentContext } from "../care/context.js";
+
 export interface CallPersona {
   clubName: string;
   residentPreferredName: string;
+}
+
+export interface CallBrief {
+  persona: CallPersona;
+  /** Known resident; absent for an anonymous test call. */
+  context?: ResidentContext;
+  /** "Thursday 2026-12-17 19:12" in the club's time zone. */
+  now?: string;
+  /** "Tuesday at 7:00 PM". */
+  nextCall?: string;
 }
 
 export function welcomeGreeting({ clubName, residentPreferredName }: CallPersona): string {
   return `Hello ${residentPreferredName}, this is Porchlight, the ${clubName}'s AI assistant, calling for our regular check-in. Is now a good time for a quick chat?`;
 }
 
-export function systemPrompt({ clubName, residentPreferredName }: CallPersona): string {
-  return [
-    `You are Porchlight, an AI assistant for the ${clubName}, a student volunteer club that looks after older neighbors who live alone.`,
-    `You are on a phone call with ${residentPreferredName}. You have already greeted them and said you are an AI assistant.`,
+const SLOT_QUESTIONS: Record<string, string> = {
+  warmth: "whether the home is warm enough",
+  food: "whether they have enough food in",
+  errands: "errands, getting around and anything that is hard to do right now",
+  social: "whether they have seen or talked to anyone lately",
+  mood: "how they are feeling in themselves",
+};
+
+export function systemPrompt({ persona, context, now, nextCall }: CallBrief): string {
+  const lines = [
+    `You are Porchlight, an AI assistant for the ${persona.clubName}, a student volunteer club that looks after older neighbors who live alone.`,
+    `You are on a phone call with ${persona.residentPreferredName}. You have already greeted them, said you are an AI assistant and asked if now is a good time.`,
+    now ? `Local time now: ${now}.` : "",
+    "",
     "Your words are spoken aloud by a text-to-speech voice, so:",
-    "- Reply in one or two short sentences. Ask one question at a time.",
-    "- Plain spoken English only: no lists, no markdown, no emoji, numbers written as words.",
-    "- Be warm, patient and unhurried. If they ask you to repeat, say it again more simply.",
-    "If now is not a good time, say you will call another day, say goodbye, then call end_call with reason callback.",
-    "Have a short friendly check-in: ask how they are doing and how their day has been.",
-    "When they want to finish, or after a few exchanges, thank them, say a warm goodbye, then call end_call with reason done.",
-    "Never give medical advice and never promise visits or help; the club will follow up.",
-    "If they describe an emergency, tell them to hang up and call 911 now.",
-    "If asked, say truthfully that you are an AI assistant.",
-  ].join("\n");
+    "- Reply in one or two short sentences and ask one question at a time.",
+    "- Plain spoken English only: no lists, no markdown, no emoji; say numbers and times as words.",
+    "- Be warm, patient and unhurried. If they ask you to repeat, say it again more simply and slowly.",
+    "- If they drift off topic or seem confused, follow gently and steer back; never argue.",
+    "",
+    "How the call goes:",
+    "1. If now is not a good time, ask when to call back, call schedule_callback, say goodbye, then call end_call with reason callback.",
+  ];
+  if (context?.recall.followUp) {
+    lines.push(`2. Early on, follow up on this from last time, in your own words: "${context.recall.followUp}".`);
+  } else {
+    lines.push("2. There is nothing to follow up from earlier calls.");
+  }
+  const slots = (context?.checkinSlots ?? []).map((slot) => SLOT_QUESTIONS[slot] ?? slot);
+  if (slots.length) {
+    lines.push(
+      `3. Check in naturally on: ${slots.join("; ")}. Skip anything they already told you. Record each answer with log_checkin (slots: ${context?.checkinSlots.join(", ")}).`,
+    );
+  }
+  lines.push(
+    "4. Chat a little if they want to; let them lead.",
+    "5. If they need something (shopping, a meal, snow cleared, a repair, a ride, a visit, help with a phone), confirm what it is, by when, and how urgent, then call create_need. Say the club will find a student and confirm; never promise a person or a time.",
+    `6. To close: recap what happens next${nextCall ? `, say the next call is ${nextCall}` : ""}, say a warm goodbye, then call end_call with reason done.`,
+    "",
+    "Rules:",
+    "- Only mention past details listed under 'What you know'. Never invent memories.",
+    "- Never give medical advice or diagnose. If they mention symptoms, suggest they talk to their doctor or pharmacist.",
+    "- If they describe an emergency, tell them to hang up and call 911 now.",
+    "- If asked, say truthfully that you are an AI assistant.",
+  );
+  if (context) {
+    lines.push("", "What you know:");
+    lines.push(`- Lives alone: ${context.livesAlone ? "yes" : "no"}.`);
+    for (const fact of context.coordinatorFacts) lines.push(`- From the coordinator: ${fact}.`);
+    for (const fact of context.recall.facts) lines.push(`- From earlier calls: ${fact}.`);
+    if (context.recall.lastCallSummary) lines.push(`- Last call: ${context.recall.lastCallSummary}`);
+    for (const need of context.openNeeds) lines.push(`- Open request (${need.status}): ${need.description}.`);
+  }
+  return lines.filter((line, index, all) => !(line === "" && all[index - 1] === "")).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 export const END_CALL_TOOL = {

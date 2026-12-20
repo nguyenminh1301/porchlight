@@ -16,7 +16,7 @@ function setup(provider: FakeProvider) {
   const session = new CallSession({
     gateway,
     transport,
-    persona: { clubName: "Elm Street Student Club", residentPreferredName: "Maggie" },
+    brief: { persona: { clubName: "Elm Street Student Club", residentPreferredName: "Maggie" } },
     greeting: "Hello Maggie.",
     channel: "phone",
     latency,
@@ -75,5 +75,56 @@ describe("CallSession", () => {
 
   it("estimates longer goodbyes as taking longer to speak", () => {
     expect(estimateSpeechMs("Bye.")).toBeLessThan(estimateSpeechMs("Thank you so much for the lovely chat, Maggie, talk soon."));
+  });
+});
+
+describe("CallSession tools", () => {
+  it("runs a tool, then speaks the follow-up reply", async () => {
+    const provider = new FakeProvider("gemini", [
+      { events: [{ type: "tool_call", call: { id: "t1", name: "log_checkin", arguments: '{"slot":"warmth","value":"warm"}' } }] },
+      { events: [text("Good to hear it's warm.")] },
+    ]);
+    const executed: string[] = [];
+    const sent: Array<{ token: string; last: boolean }> = [];
+    const gateway = new LlmGateway({ conversation: [provider], summary: [provider], verification: [provider] }, 1000, silentLogger);
+    const session = new CallSession({
+      gateway,
+      transport: { sendText: (token, last) => sent.push({ token, last }), end: () => {} },
+      brief: { persona: { clubName: "Club", residentPreferredName: "Walt" } },
+      greeting: "Hello Walt.",
+      toolbox: {
+        definitions: [],
+        execute: async (name) => {
+          executed.push(name);
+          return { result: "Saved warmth." };
+        },
+      },
+      channel: "simulator",
+      latency: new LatencyRecorder(),
+      logger: silentLogger,
+    });
+    await session.handlePrompt("It's nice and warm in here");
+    expect(executed).toEqual(["log_checkin"]);
+    expect(sent).toEqual([{ token: "Good to hear it's warm.", last: false }, { token: "", last: true }]);
+    expect(provider.requests[1]?.messages.at(-1)).toMatchObject({ role: "tool", toolCallId: "t1", content: "Saved warmth." });
+  });
+
+  it("asks the agent to wrap up after the chat cap", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("One.")] }, { events: [text("Two.")] }]);
+    const gateway = new LlmGateway({ conversation: [provider], summary: [provider], verification: [provider] }, 1000, silentLogger);
+    const session = new CallSession({
+      gateway,
+      transport: { sendText: () => {}, end: () => {} },
+      brief: { persona: { clubName: "Club", residentPreferredName: "Walt" } },
+      greeting: "Hello Walt.",
+      chatCapTurns: 2,
+      channel: "simulator",
+      latency: new LatencyRecorder(),
+      logger: silentLogger,
+    });
+    await session.handlePrompt("first");
+    expect(provider.requests[0]?.messages[0]?.content).not.toMatch(/start closing/);
+    await session.handlePrompt("second");
+    expect(provider.requests[1]?.messages[0]?.content).toMatch(/start closing/);
   });
 });

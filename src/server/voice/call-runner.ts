@@ -1,0 +1,88 @@
+import { getResidentContext } from "../care/context.js";
+import { markCallFinished, markCallStarted, transcriptFromHistory, type CallChannel } from "../calls/repository.js";
+import type { Database } from "../db/database.js";
+import { readSettings } from "../db/settings.js";
+import { localParts } from "../db/time.js";
+import type { LlmGateway } from "../llm/gateway.js";
+import { runPostCall } from "../postcall/pipeline.js";
+import type { LatencyRecorder } from "./latency.js";
+import { welcomeGreeting } from "./prompt.js";
+import { CallSession, type SessionLogger, type SessionTransport } from "./session.js";
+import { callToolbox, describeNow } from "./toolbox.js";
+
+const DAY_NAMES: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const ORDER = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** "Tuesday at 7 PM": the next regular call after today. */
+export function describeNextCall(callDays: string[], callTime: string, now: Date, timeZone: string): string | undefined {
+  if (!callDays.length) return undefined;
+  const today = ORDER.indexOf(localParts(now, timeZone).weekday);
+  for (let step = 1; step <= 7; step += 1) {
+    const day = ORDER[(today + step) % 7]!;
+    if (callDays.includes(day)) {
+      const [hour, minute] = callTime.split(":").map(Number) as [number, number];
+      const clock = `${((hour + 11) % 12) + 1}${minute ? `:${String(minute).padStart(2, "0")}` : ""} ${hour < 12 ? "AM" : "PM"}`;
+      return `${step === 7 ? "next " : ""}${DAY_NAMES[day]} at ${clock}`;
+    }
+  }
+  return undefined;
+}
+
+export interface CallRunnerDeps {
+  db: Database;
+  gateway: LlmGateway;
+  latency: LatencyRecorder;
+  logger: SessionLogger;
+  now?: () => Date;
+}
+
+export interface RunningCall {
+  session: CallSession;
+  greeting: string;
+  /** Saves the call and starts the summary in the background. */
+  finish(status?: "completed" | "failed"): Promise<void>;
+}
+
+/** Builds a session for a known resident and call, used by phone calls and the simulator alike. */
+export function startCall(
+  deps: CallRunnerDeps,
+  input: { callId: string; residentId: string; channel: CallChannel; transport: SessionTransport; providerSid?: string },
+): RunningCall {
+  const { db, gateway, latency, logger, now = () => new Date() } = deps;
+  const settings = readSettings(db);
+  const context = getResidentContext(db, input.residentId, settings);
+  const persona = { clubName: context.clubName, residentPreferredName: context.preferredName };
+  const greeting = welcomeGreeting(persona);
+  const startedAt = now();
+  markCallStarted(db, input.callId, input.providerSid ?? null, startedAt);
+
+  const session = new CallSession({
+    gateway,
+    transport: input.transport,
+    brief: {
+      persona,
+      context,
+      now: describeNow(startedAt, context.timezone),
+      nextCall: describeNextCall(context.callDays, context.callTime, startedAt, context.timezone),
+    },
+    greeting,
+    toolbox: callToolbox({ db, callId: input.callId, residentId: input.residentId, timezone: context.timezone, now }),
+    chatCapTurns: settings.chatCapTurns,
+    channel: input.channel,
+    latency,
+    logger,
+  });
+
+  let finished = false;
+  return {
+    session,
+    greeting,
+    async finish(status = "completed") {
+      if (finished) return;
+      finished = true;
+      await session.close();
+      markCallFinished(db, input.callId, { status, endReason: session.reason, transcript: transcriptFromHistory(session.history, startedAt) }, now());
+      void runPostCall(db, gateway, input.callId).catch((error: unknown) => logger.error({ callId: input.callId, error: String(error) }, "post-call summary failed"));
+    },
+  };
+}

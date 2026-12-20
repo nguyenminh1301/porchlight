@@ -1,4 +1,4 @@
-import { openDatabase } from "../db/database.js";
+import { seededDb } from "../testing/seeded-db.js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 async function appWith(env: Record<string, string>, placed: OutboundCallRequest[] = []) {
-  app = await buildApp({ db: openDatabase(":memory:"),
+  app = await buildApp({ db: seededDb(),
     config: loadConfig(env),
     gateway,
     placeCall: async (request) => {
@@ -56,13 +56,19 @@ describe("POST /api/calls", () => {
   it("dials only the demo number and connects the relay", async () => {
     const placed: OutboundCallRequest[] = [];
     const server = await appWith(phoneEnv, placed);
-    const response = await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { preferredName: "Walt" } });
+    const response = await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { residentId: "walt" } });
     expect(response.statusCode).toBe(201);
-    expect(response.json()).toEqual({ callSid: "CA1" });
+    expect(response.json()).toMatchObject({ callSid: "CA1", callId: expect.stringMatching(/^c-/) });
     expect(placed[0]).toMatchObject({ to: "+15550100001", from: "+15550100000" });
     expect(placed[0]?.twiml).toContain('url="wss://porchlight.test/relay"');
     expect(placed[0]?.twiml).toContain("Hello Walt, this is Porchlight");
-    expect(placed[0]?.twiml).toContain('<Parameter name="preferredName" value="Walt"/>');
+    expect(placed[0]?.twiml).toContain('<Parameter name="residentId" value="walt"/>');
+  });
+
+  it("refuses an unknown resident", async () => {
+    const server = await appWith(phoneEnv);
+    const response = await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { residentId: "nobody" } });
+    expect(response.statusCode).toBe(404);
   });
 
   it("stops at the hourly limit", async () => {

@@ -1,7 +1,8 @@
 import type { LlmGateway, StreamMeta } from "../llm/gateway.js";
 import type { ChatMessage, ToolCall } from "../llm/types.js";
 import type { LatencyRecorder } from "./latency.js";
-import { END_CALL_TOOL, systemPrompt, type CallPersona } from "./prompt.js";
+import { systemPrompt, type CallBrief } from "./prompt.js";
+import { endOnlyToolbox, type SessionToolbox, type ToolOutcome } from "./toolbox.js";
 
 export interface SendOptions {
   interruptible?: boolean;
@@ -23,8 +24,11 @@ export interface SessionLogger {
 export interface CallSessionOptions {
   gateway: LlmGateway;
   transport: SessionTransport;
-  persona: CallPersona;
+  brief: CallBrief;
   greeting: string;
+  toolbox?: SessionToolbox;
+  /** After this many resident turns the agent is asked to start closing. */
+  chatCapTurns?: number;
   channel: "phone" | "simulator";
   latency: LatencyRecorder;
   logger: SessionLogger;
@@ -36,6 +40,7 @@ export interface CallSessionOptions {
 export type SessionState = "open" | "closing" | "ended";
 
 const MAX_REPLY_TOKENS = 200;
+const MAX_TOOL_ROUNDS = 3;
 
 /** Rough speaking time for a goodbye: about 2.5 words a second, plus a short pause. */
 export function estimateSpeechMs(text: string): number {
@@ -48,11 +53,15 @@ export class CallSession {
   private state: SessionState = "open";
   private currentTurn: { controller: AbortController; done: Promise<void> } | undefined;
   private readonly now: () => number;
+  private readonly toolbox: SessionToolbox;
+  private residentTurns = 0;
+  private endReason: string | null = null;
 
   constructor(private readonly options: CallSessionOptions) {
     this.now = options.now ?? (() => performance.now());
+    this.toolbox = options.toolbox ?? endOnlyToolbox;
     this.history = [
-      { role: "system", content: systemPrompt(options.persona) },
+      { role: "system", content: systemPrompt(options.brief) },
       { role: "assistant", content: options.greeting },
     ];
   }
@@ -61,13 +70,23 @@ export class CallSession {
     return this.state;
   }
 
+  /** Why the agent ended the call, or null if it did not. */
+  get reason(): string | null {
+    return this.endReason;
+  }
+
   /** A final transcription of what the resident said. */
   async handlePrompt(text: string): Promise<void> {
     if (this.state !== "open") return;
     const spoken = text.trim();
     if (!spoken) return;
     await this.cancelTurn();
+    this.residentTurns += 1;
     this.history.push({ role: "user", content: spoken });
+    const cap = this.options.chatCapTurns;
+    if (cap && this.residentTurns === cap && this.history[0]) {
+      this.history[0].content += "\n\nThe call has run long enough: start closing now, kindly, as in step 6.";
+    }
     const controller = new AbortController();
     const done = this.runTurn(controller.signal, this.now());
     this.currentTurn = { controller, done };
@@ -99,28 +118,71 @@ export class CallSession {
   }
 
   private async runTurn(signal: AbortSignal, startedAt: number): Promise<void> {
+    const { transport, logger } = this.options;
+    let spokenAny = false;
+    let lastSpoken = "";
+    let latencyRecorded = false;
+
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+      const outcome = await this.streamReply(signal, startedAt, latencyRecorded);
+      if (signal.aborted) return;
+      if (outcome.failed) {
+        const apology = "I'm sorry, I didn't catch that. Could you say it again?";
+        transport.sendText(apology, true);
+        this.history.push({ role: "assistant", content: apology });
+        return;
+      }
+      latencyRecorded ||= outcome.spoke;
+      if (outcome.spoke) {
+        spokenAny = true;
+        lastSpoken = outcome.reply.content;
+      }
+      if (!outcome.reply.toolCalls?.length) break;
+
+      let endReason: string | undefined;
+      for (const call of outcome.reply.toolCalls) {
+        const result: ToolOutcome = await this.toolbox.execute(call.name, call.arguments).catch((error: unknown) => {
+          logger.error({ tool: call.name, error: String(error) }, "tool failed");
+          return { result: "That did not work; carry on without it." };
+        });
+        if (result.endReason) endReason = result.endReason;
+        this.history.push({ role: "tool", toolCallId: call.id, content: result.result });
+      }
+      if (endReason) {
+        if (spokenAny) transport.sendText("", true);
+        this.finish(endReason, lastSpoken);
+        return;
+      }
+    }
+    if (spokenAny) transport.sendText("", true);
+  }
+
+  /** One model call: streams spoken text to the transport and collects tool calls. */
+  private async streamReply(
+    signal: AbortSignal,
+    startedAt: number,
+    latencyRecorded: boolean,
+  ): Promise<{ reply: ChatMessage; spoke: boolean; failed: boolean }> {
     const { gateway, transport, latency, logger, channel } = this.options;
     const reply: ChatMessage = { role: "assistant", content: "" };
-    this.history.push(reply);
-    let meta: StreamMeta | undefined;
-    let firstTokenRecorded = false;
     const toolCalls: ToolCall[] = [];
-
+    let meta: StreamMeta | undefined;
+    let recorded = latencyRecorded;
     try {
       const stream = gateway.stream(
         "conversation",
-        { messages: this.history.slice(0, -1), tools: [END_CALL_TOOL], maxTokens: MAX_REPLY_TOKENS, signal },
+        { messages: [...this.history], tools: this.toolbox.definitions, maxTokens: MAX_REPLY_TOKENS, signal },
         (value) => (meta = value),
       );
       for await (const event of stream) {
-        if (signal.aborted) return;
+        if (signal.aborted) break;
         if (event.type === "tool_call") {
           toolCalls.push(event.call);
           continue;
         }
         if (!event.text) continue;
-        if (!firstTokenRecorded && meta) {
-          firstTokenRecorded = true;
+        if (!recorded && meta) {
+          recorded = true;
           latency.record({
             at: new Date().toISOString(),
             channel,
@@ -134,29 +196,20 @@ export class CallSession {
         transport.sendText(event.text, false);
       }
     } catch (error) {
-      if (signal.aborted) return;
-      logger.error({ error: String(error) }, "conversation turn failed");
-      const apology = "I'm sorry, I didn't catch that. Could you say it again?";
-      reply.content = apology;
-      transport.sendText(apology, true);
-      return;
+      if (!signal.aborted) {
+        logger.error({ error: String(error) }, "conversation turn failed");
+        return { reply, spoke: false, failed: true };
+      }
     }
-    if (signal.aborted) return;
-
-    transport.sendText("", true);
     if (toolCalls.length) reply.toolCalls = toolCalls;
-    if (!reply.content && !toolCalls.length) this.history.pop();
-
-    const endCall = toolCalls.find((call) => call.name === END_CALL_TOOL.name);
-    for (const call of toolCalls) {
-      this.history.push({ role: "tool", toolCallId: call.id, content: call === endCall ? "Call ending." : "Unknown tool." });
-    }
-    if (endCall) this.finish(parseReason(endCall.arguments), reply.content);
+    if (reply.content || toolCalls.length) this.history.push(reply);
+    return { reply, spoke: reply.content.length > 0, failed: false };
   }
 
   private finish(reason: string, goodbye: string): void {
     if (this.state !== "open") return;
     this.state = "closing";
+    this.endReason = reason;
     const delay = (this.options.goodbyeDelayMs ?? estimateSpeechMs)(goodbye);
     this.options.logger.info({ reason, delayMs: delay }, "ending call");
     setTimeout(() => {
@@ -164,14 +217,5 @@ export class CallSession {
       this.state = "ended";
       this.options.transport.end(reason);
     }, delay);
-  }
-}
-
-function parseReason(rawArguments: string): string {
-  try {
-    const parsed = JSON.parse(rawArguments || "{}") as { reason?: unknown };
-    return typeof parsed.reason === "string" ? parsed.reason : "done";
-  } catch {
-    return "done";
   }
 }

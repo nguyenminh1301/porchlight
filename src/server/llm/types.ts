@@ -26,6 +26,8 @@ export interface ChatRequest {
   messages: ChatMessage[];
   tools?: ToolDefinition[];
   maxTokens?: number;
+  /** Ask for a single JSON object as the reply. */
+  responseFormat?: "json";
   signal?: AbortSignal;
 }
 

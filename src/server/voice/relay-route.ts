@@ -1,16 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
+import { getCall } from "../calls/repository.js";
 import type { Config } from "../config.js";
+import type { Database } from "../db/database.js";
 import type { LlmGateway } from "../llm/gateway.js";
 import { candidateUrls, isValidTwilioSignature } from "../twilio/signature.js";
+import { startCall, type RunningCall } from "./call-runner.js";
 import type { LatencyRecorder } from "./latency.js";
-import { welcomeGreeting } from "./prompt.js";
-import { CallSession, type SessionTransport } from "./session.js";
-
-export const CLUB_NAME = "Elm Street Student Club";
+import type { SessionTransport } from "./session.js";
 
 interface RelayContext {
   config: Config;
+  db: Database;
   gateway: LlmGateway;
   latency: LatencyRecorder;
 }
@@ -52,10 +53,10 @@ function relayTransport(socket: WebSocket): SessionTransport {
   };
 }
 
-export async function registerRelayRoute(app: FastifyInstance, { config, gateway, latency }: RelayContext): Promise<void> {
+export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency }: RelayContext): Promise<void> {
   app.get("/relay", { websocket: true, preValidation: twilioHandshakeGuard(config) }, (socket, request) => {
     const log = request.log.child({ route: "relay" });
-    let session: CallSession | undefined;
+    let call: RunningCall | undefined;
 
     socket.on("message", (raw) => {
       let message: RelayMessage;
@@ -68,29 +69,29 @@ export async function registerRelayRoute(app: FastifyInstance, { config, gateway
       switch (message.type) {
         case "setup": {
           const setup = message as Extract<RelayMessage, { type: "setup" }>;
-          const preferredName = setup.customParameters?.preferredName ?? "there";
-          const persona = { clubName: CLUB_NAME, residentPreferredName: preferredName };
-          session = new CallSession({
-            gateway,
-            transport: relayTransport(socket),
-            persona,
-            greeting: welcomeGreeting(persona),
-            channel: "phone",
-            latency,
-            logger: log.child({ callSid: setup.callSid }),
-          });
-          log.info({ callSid: setup.callSid }, "relay session started");
+          const callId = setup.customParameters?.callId ?? "";
+          const record = getCall(db, callId);
+          if (!record || !["dialing", "in_progress"].includes(record.status)) {
+            log.warn({ callId, callSid: setup.callSid }, "relay setup for an unknown call");
+            socket.close(1008, "Unknown call");
+            return;
+          }
+          call = startCall(
+            { db, gateway, latency, logger: log.child({ callId, callSid: setup.callSid }) },
+            { callId, residentId: record.resident_id, channel: "phone", transport: relayTransport(socket), providerSid: setup.callSid },
+          );
+          log.info({ callId, callSid: setup.callSid }, "relay session started");
           break;
         }
         case "prompt": {
           const prompt = message as Extract<RelayMessage, { type: "prompt" }>;
           if (prompt.last === false || !prompt.voicePrompt) break;
-          void session?.handlePrompt(prompt.voicePrompt);
+          void call?.session.handlePrompt(prompt.voicePrompt);
           break;
         }
         case "interrupt": {
           const interrupt = message as Extract<RelayMessage, { type: "interrupt" }>;
-          void session?.handleInterrupt(interrupt.utteranceUntilInterrupt ?? "");
+          void call?.session.handleInterrupt(interrupt.utteranceUntilInterrupt ?? "");
           break;
         }
         case "error":
@@ -102,7 +103,7 @@ export async function registerRelayRoute(app: FastifyInstance, { config, gateway
     });
 
     socket.on("close", () => {
-      void session?.close();
+      void call?.finish();
       log.info("relay session closed");
     });
   });
