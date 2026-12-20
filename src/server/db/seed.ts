@@ -44,15 +44,15 @@ export function loadSampleData(db: Database, sample: SampleData, { now = new Dat
 
     const insertResident = db.prepare(`INSERT INTO residents (id, club_id, name, preferred_name, age, phone, address, area_label, lat, lng,
       lives_alone, living_with, photo_key, consent_at, consent_recorded_by, emergency_contact_name, emergency_contact_relation,
-      emergency_contact_phone, call_days, call_time, coordinator_facts, agent_notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      emergency_contact_phone, call_days, call_time, coordinator_facts, agent_notes, tagline)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const r of sample.residents) {
       const point = toLatLng(club.lat, club.lng, r.offset);
       insertResident.run(
         r.id, club.id, r.name, r.preferredName, r.age, r.phone, r.address, r.area, point.lat, point.lng,
         r.livesAlone ? 1 : 0, r.livingWith ?? null, r.photoKey ?? null, at(r.consent.day, "12:00"), r.consent.by,
         r.emergencyContact?.name ?? null, r.emergencyContact?.relation ?? null, r.emergencyContact?.phone ?? null,
-        JSON.stringify(r.callDays), r.callTime, JSON.stringify(r.coordinatorFacts), r.agentNotes ?? null,
+        JSON.stringify(r.callDays), r.callTime, JSON.stringify(r.coordinatorFacts), r.agentNotes ?? null, r.tagline ?? null,
       );
     }
 

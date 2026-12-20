@@ -63,3 +63,16 @@ describe("demo reset", () => {
     expect((db.prepare("SELECT count(*) n FROM residents").get() as { n: number }).n).toBe(24);
   });
 });
+
+describe("dashboard data", () => {
+  it("serves the frame counts and the simulator residents", async () => {
+    const { seededDb } = await import("./testing/seeded-db.js");
+    app = await buildApp({ config, db: seededDb() });
+    const shell = (await app.inject({ method: "GET", url: "/api/shell" })).json();
+    expect(shell).toEqual({ clubName: "Elm Street Student Club", coordinatorName: "Jordan Lee", needsWaiting: 3, liveCall: true });
+    const sim = (await app.inject({ method: "GET", url: "/api/simulator/residents" })).json() as { residents: Array<{ id: string; tagline: string }> };
+    expect(sim.residents.map((r) => r.id)).toEqual(["walt", "maggie", "lan", "raj"]);
+    expect(sim.residents[0]?.tagline).toBe("likes hockey");
+    expect((sim.residents[0] as unknown as { displayName: string }).displayName).toBe("Walt Brennan");
+  });
+});

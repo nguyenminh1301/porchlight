@@ -57,7 +57,7 @@ function open(url: string) {
 describe("call simulator", () => {
   it("greets, then answers in streamed tokens with the resident's memory", async () => {
     const { base, provider } = await start([{ events: [text("Glad "), text("you're well, Walt.")] }]);
-    const call = open(`${base}/simulator?residentId=walt`);
+    const call = open(`${base}/ws/simulator?residentId=walt`);
     const ready = await call.until((m) => m.type === "ready");
     expect(ready.greeting).toBe("Hi Walt, it's Porchlight, the Elm Street Student Club's AI assistant. Is now a good time for a quick chat?");
     expect(ready.knew).toMatchObject({ followUp: true });
@@ -71,7 +71,7 @@ describe("call simulator", () => {
 
   it("runs the emergency guard without texting anyone for real", async () => {
     const { base, provider, sms } = await start([]);
-    const call = open(`${base}/simulator?residentId=maggie`);
+    const call = open(`${base}/ws/simulator?residentId=maggie`);
     await call.until((m) => m.type === "ready");
     call.socket.send(JSON.stringify({ type: "say", text: "I fell in the kitchen and I can't get up." }));
     const event = await call.until((m) => m.type === "event" && m.kind === "emergency");
@@ -96,7 +96,7 @@ describe("call simulator", () => {
       },
       { events: [text("I've noted that.")] },
     ]);
-    const call = open(`${base}/simulator?residentId=raj`);
+    const call = open(`${base}/ws/simulator?residentId=raj`);
     await call.until((m) => m.type === "ready");
     call.socket.send(JSON.stringify({ type: "say", text: "I'm running low on groceries" }));
     const event = await call.until((m) => m.type === "event" && m.tool === "create_need");
@@ -106,9 +106,9 @@ describe("call simulator", () => {
 
   it("refuses an unknown resident and over-long messages", async () => {
     const { base } = await start([]);
-    const unknown = open(`${base}/simulator?residentId=nobody`);
+    const unknown = open(`${base}/ws/simulator?residentId=nobody`);
     expect(await unknown.closed).toBe(1008);
-    const call = open(`${base}/simulator?residentId=walt`);
+    const call = open(`${base}/ws/simulator?residentId=walt`);
     await call.until((m) => m.type === "ready");
     call.socket.send(JSON.stringify({ type: "say", text: "x".repeat(301) }));
     expect((await call.until((m) => m.type === "error")).message).toMatch(/300 characters/);
@@ -117,9 +117,9 @@ describe("call simulator", () => {
 
   it("stops new calls at the hourly cap", async () => {
     const { base } = await start([], { SIMULATOR_CALLS_PER_HOUR: "1" });
-    const first = open(`${base}/simulator?residentId=walt`);
+    const first = open(`${base}/ws/simulator?residentId=walt`);
     await first.until((m) => m.type === "ready");
-    const second = open(`${base}/simulator?residentId=walt`);
+    const second = open(`${base}/ws/simulator?residentId=walt`);
     expect(await second.closed).toBe(1013);
     first.socket.close();
   });
