@@ -58,6 +58,8 @@ export const defaultSettings: Settings = {
     "I hurt myself",
     "I hit my head",
     "I'm bleeding",
+    "I'm on the floor",
+    "I'm on the ground",
   ],
   emergencyExceptions: ["I fell asleep", "I fell in love", "I fell behind", "I fell for", "I fell off to sleep"],
   chatCapTurns: 6,

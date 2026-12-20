@@ -30,6 +30,8 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- A goodbye from the resident always closes the call, even when the model answers without ending it, so nobody has to say bye twice; after an emergency the goodbye carries the safety line.
+- Phone speech recognition heard "I fell" as "I'm fail"; the guard now catches that and "I'm on the floor", and the call asks the recognizer to listen for emergency words.
 - After an emergency, Porchlight stays on the line instead of hanging up 10 seconds after the 911 script. If the line goes quiet it repeats what to do, it keeps talking calmly if the resident speaks, and the call ends when they say goodbye or hang up. The only exception is 20 minutes of silence, which ends the call with the safety line. The coordinator is alerted once, however many times the emergency is heard.
 - The post-call summary no longer fails when the model sends a list as an object or a single line.
 - The demo data's call in progress is marked as a sample on Overview and Live call, with its clock stopped; a real call Porchlight is on is shown first.

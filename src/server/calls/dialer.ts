@@ -37,7 +37,8 @@ export class Dialer {
     return relayTwiml({
       publicBaseUrl: this.config.PUBLIC_BASE_URL,
       welcomeGreeting: welcomeGreeting({ clubName: resident.club_name, residentPreferredName: resident.preferred_name }),
-      hints: ["Porchlight", resident.club_name, resident.preferred_name, resident.area_label],
+      // Emergency words help speech recognition hear "I fell" rather than "I'm fail".
+      hints: ["Porchlight", resident.club_name, resident.preferred_name, resident.area_label, "I fell", "I've fallen", "fell down", "can't get up", "goodbye"],
       parameters: { callId, residentId },
     });
   }
