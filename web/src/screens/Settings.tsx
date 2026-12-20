@@ -130,6 +130,17 @@ export function Settings() {
   const [newPhrase, setNewPhrase] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const dragFrom = useRef<number | null>(null);
+  const [latency, setLatency] = useState<Array<{ provider: string; turns: number; p50Ms: number; p90Ms: number }> | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getJson<{ summary: Array<{ provider: string; turns: number; p50Ms: number; p90Ms: number }> }>("/api/latency")
+      .then((body) => alive && setLatency(body.summary))
+      .catch(() => alive && setLatency([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const load = (body: SettingsData) => {
     setData(body);
@@ -487,6 +498,24 @@ export function Settings() {
                 <span className="st-field st-field--ro">{data.ai.models.verification}</span>
               </div>
             </div>
+            <Row
+              title="Time to first word"
+              help={
+                latency?.length
+                  ? latency.map((item) => `${item.provider === "gemini" ? "Gemini" : item.provider === "deepseek" ? "DeepSeek" : item.provider}: ${item.turns} replies since the server started`).join(" \u00b7 ")
+                  : "Measured on each reply once calls or practice calls run."
+              }
+            >
+              {latency?.length ? (
+                <>
+                  <span className="st-unit">Median</span>
+                  <span className="st-field st-field--ro num">{(latency[0]!.p50Ms / 1000).toFixed(1)}</span>
+                  <span className="st-unit">seconds</span>
+                </>
+              ) : (
+                <span className="st-unit">None yet</span>
+              )}
+            </Row>
             <Row title="Backup model" help={data.ai.hasBackup ? "Used when a reply takes longer than the limit." : "Only in Showcase, when a reply takes longer than the limit."}>
               <span className="st-unit">After</span>
               <span className="st-field st-field--ro num">{data.ai.backupSeconds}</span>
