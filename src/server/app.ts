@@ -13,6 +13,7 @@ import { createSmsSender, type SmsSender } from "./sms/sender.js";
 import type { createOutboundCall } from "./twilio/calls.js";
 import { LatencyRecorder } from "./voice/latency.js";
 import { registerRelayRoute } from "./voice/relay-route.js";
+import { registerSimulatorRoutes } from "./voice/simulator-route.js";
 
 export interface AppOptions {
   config: Config;
@@ -50,6 +51,7 @@ export async function buildApp({ config, webRoot, startedAt = new Date(), gatewa
   });
 
   await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts });
+  await registerSimulatorRoutes(app, { config, db, gateway: llm, latency });
   await registerCallRoutes(app, { config, db, latency, dialer, sms: texts });
 
   if (webRoot && existsSync(webRoot)) {
