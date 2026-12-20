@@ -4,3 +4,9 @@
 !.env.example
 .worktrees/
 graphify-out/
+
+# Build output and dependencies
+node_modules/
+dist/
+*.db
+*.db-*
