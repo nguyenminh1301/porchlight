@@ -68,7 +68,7 @@ To let Twilio reach a local server, expose it with a tunnel, for example `cloudf
 One Node.js process (TypeScript) holds everything:
 
 - a WebSocket endpoint for Twilio ConversationRelay, and one for the browser simulator, both feeding the same call session engine;
-- an LLM gateway with two profiles (`dev`: Gemini; `showcase`: DeepSeek for conversation and verification);
+- an LLM gateway that runs every model step on Gemini (Flash-Lite for the call), behind one streaming interface;
 - rule-based emergency guard, care levels, volunteer matching and scheduler;
 - SQLite for storage;
 - a REST API, and the React dashboard built with Vite, which polls it every few seconds.
@@ -83,7 +83,7 @@ One Node.js process (TypeScript) holds everything:
 - write a short summary after each call;
 - check that summary against the transcript, so a detail the neighbor never said is dropped before it becomes memory.
 
-The `dev` profile uses Gemini for all three. The `showcase` profile uses DeepSeek for the conversation and the check, and Gemini for the summary. Each step falls back to the other provider if the first one fails or is slow.
+The live demo uses Gemini for all three (`LLM_PROFILE=dev`). On the first real phone calls, the first word of a reply came about 0.5 to 0.6 seconds after the neighbor stopped speaking. The gateway can also put DeepSeek in front for the conversation and the check (`LLM_PROFILE=showcase`), but the demo does not use it.
 
 Some things are deliberately not left to a model. The emergency guard is a fixed list of whole phrases checked before the model sees a sentence, and it plays a fixed script. Care levels are a points table, and volunteer matching is a scored rule set. The agent always says it is an AI assistant.
 
