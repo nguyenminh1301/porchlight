@@ -9,6 +9,7 @@ import { hasAdminToken } from "./routes/admin.js";
 import { Dialer } from "./calls/dialer.js";
 import { createGateway, type LlmGateway } from "./llm/gateway.js";
 import { registerCallRoutes } from "./routes/calls.js";
+import { registerDashboardRoutes } from "./routes/dashboard.js";
 import { createSmsSender, type SmsSender } from "./sms/sender.js";
 import type { createOutboundCall } from "./twilio/calls.js";
 import { LatencyRecorder } from "./voice/latency.js";
@@ -51,6 +52,7 @@ export async function buildApp({ config, webRoot, startedAt = new Date(), gatewa
   });
 
   await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts });
+  await registerDashboardRoutes(app, { db });
   await registerSimulatorRoutes(app, { config, db, gateway: llm, latency });
   await registerCallRoutes(app, { config, db, latency, dialer, sms: texts });
 

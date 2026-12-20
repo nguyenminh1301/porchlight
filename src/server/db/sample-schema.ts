@@ -41,6 +41,8 @@ export const sampleSchema = z.object({
         emergencyContact: z.object({ name: z.string(), relation: z.string(), phone: z.string() }).optional(),
         coordinatorFacts: z.array(z.object({ text: z.string(), addedBy: z.string() })).default([]),
         agentNotes: z.string().optional(),
+        /** A few words a coordinator would use to describe them, e.g. "likes hockey". */
+        tagline: z.string().max(40).optional(),
         /** Metres from the club point, to place the resident on the map. */
         offset: z.object({ northM: z.number(), eastM: z.number() }),
       }),

@@ -42,7 +42,8 @@
       "offset": {
         "northM": 600,
         "eastM": -500
-      }
+      },
+      "tagline": "loves her garden"
     },
     {
       "id": "lan",
@@ -77,7 +78,8 @@
       "offset": {
         "northM": -300,
         "eastM": 700
-      }
+      },
+      "tagline": "cooks for the New Year"
     },
     {
       "id": "raj",
@@ -112,7 +114,8 @@
       "offset": {
         "northM": 900,
         "eastM": 800
-      }
+      },
+      "tagline": "enjoys home cooking"
     },
     {
       "id": "walt",
@@ -146,7 +149,8 @@
       "offset": {
         "northM": -700,
         "eastM": -400
-      }
+      },
+      "tagline": "likes hockey"
     },
     {
       "id": "asha",
@@ -176,7 +180,8 @@
       "offset": {
         "northM": 100,
         "eastM": 150
-      }
+      },
+      "tagline": "writes holiday cards"
     },
     {
       "id": "gloria",
@@ -201,7 +206,8 @@
       "offset": {
         "northM": -1060,
         "eastM": 240
-      }
+      },
+      "tagline": "knits hats for the church sale"
     },
     {
       "id": "ed",
@@ -226,7 +232,8 @@
       "offset": {
         "northM": 1250,
         "eastM": -960
-      }
+      },
+      "tagline": "retired bus driver"
     },
     {
       "id": "nell",
@@ -250,7 +257,8 @@
       "offset": {
         "northM": -540,
         "eastM": 1230
-      }
+      },
+      "tagline": "has a cat called Biscuit"
     },
     {
       "id": "rosa",
@@ -275,7 +283,8 @@
       "offset": {
         "northM": -460,
         "eastM": 1150
-      }
+      },
+      "tagline": "sings in a choir"
     },
     {
       "id": "dorothy",
@@ -300,7 +309,8 @@
       "offset": {
         "northM": 250,
         "eastM": -1140
-      }
+      },
+      "tagline": "new furnace fitted this week"
     },
     {
       "id": "frank",
@@ -325,7 +335,8 @@
       "offset": {
         "northM": -670,
         "eastM": -470
-      }
+      },
+      "tagline": "builds model trains"
     },
     {
       "id": "henry",
@@ -350,7 +361,8 @@
       "offset": {
         "northM": 550,
         "eastM": -440
-      }
+      },
+      "tagline": "former math teacher"
     },
     {
       "id": "bernard",
@@ -376,7 +388,8 @@
       "offset": {
         "northM": 340,
         "eastM": -1240
-      }
+      },
+      "tagline": "does crosswords"
     },
     {
       "id": "ruth",
@@ -401,7 +414,8 @@
       "offset": {
         "northM": -250,
         "eastM": 660
-      }
+      },
+      "tagline": "volunteers at the library"
     },
     {
       "id": "oleg",
@@ -426,7 +440,8 @@
       "offset": {
         "northM": 1160,
         "eastM": -1050
-      }
+      },
+      "tagline": "plays chess online"
     },
     {
       "id": "joan",
@@ -451,7 +466,8 @@
       "offset": {
         "northM": -1150,
         "eastM": 350
-      }
+      },
+      "tagline": "grandson visits monthly"
     },
     {
       "id": "clarence",
@@ -477,7 +493,8 @@
       "offset": {
         "northM": 160,
         "eastM": 110
-      }
+      },
+      "tagline": "fixes old radios"
     },
     {
       "id": "irene",
@@ -502,7 +519,8 @@
       "offset": {
         "northM": 850,
         "eastM": 840
-      }
+      },
+      "tagline": "learning video calls on a tablet"
     },
     {
       "id": "harold",
@@ -528,7 +546,8 @@
       "offset": {
         "northM": -760,
         "eastM": -350
-      }
+      },
+      "tagline": "watches birds at the feeder"
     },
     {
       "id": "mae",
@@ -553,7 +572,8 @@
       "offset": {
         "northM": 330,
         "eastM": -1130
-      }
+      },
+      "tagline": "shares photos with family by phone"
     },
     {
       "id": "vera",
@@ -578,7 +598,8 @@
       "offset": {
         "northM": 660,
         "eastM": -460
-      }
+      },
+      "tagline": "bakes on Sundays"
     },
     {
       "id": "george",
@@ -603,7 +624,8 @@
       "offset": {
         "northM": -340,
         "eastM": 760
-      }
+      },
+      "tagline": "follows soccer"
     },
     {
       "id": "agnes",
@@ -628,7 +650,8 @@
       "offset": {
         "northM": -1070,
         "eastM": 370
-      }
+      },
+      "tagline": "oldest on the list; loves radio plays"
     },
     {
       "id": "tomas",
@@ -653,7 +676,8 @@
       "offset": {
         "northM": 1240,
         "eastM": -1060
-      }
+      },
+      "tagline": "walks a small dog"
     }
   ],
   "volunteers": [

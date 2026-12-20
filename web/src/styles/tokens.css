@@ -1,0 +1,88 @@
+/* Porchlight design system — generated from tokens.json */
+
+:root, [data-theme="light"] {
+  --ground: #FFFFFF;
+  --card: #FFFFFF;
+  --subtle: #F8F9F7;
+  --sunk: #F1F3F0;
+  --line: #E4E7E3;
+  --control-border: #858C87;
+  --ink: #17211C;
+  --ink-muted: #58625D;
+  --pine: #1F4A3D;
+  --pine-hover: #163629;
+  --on-pine: #FFFFFF;
+  --on-pine-muted: #BCD2C7;
+  --pine-soft: #E6F0EB;
+  --pine-line: #C2D8CD;
+  --lamp: #F2A33A;
+  --lamp-soft: #FDF0DA;
+  --lamp-line: #EFD3A2;
+  --lamp-ink: #8A4F00;
+  --care-green: #3C6A12;
+  --care-green-icon: #4F8F1F;
+  --care-green-soft: #EDF5E4;
+  --care-green-line: #CDE2B8;
+  --care-yellow: #7A5600;
+  --care-yellow-icon: #A87200;
+  --care-yellow-soft: #FBF0D2;
+  --care-red: #A8352A;
+  --care-red-icon: #C4483B;
+  --care-red-soft: #F8E2DE;
+  --care-red-hover: #8E2A21;
+  --focus: #1F4A3D;
+  --overlay: rgba(23,33,28,0.45);
+  --map-block: #ECEEEA;
+  --map-park: #DFECE2;
+  --on-ink-green: #8FD3A8;
+  --on-ink-red: #F4A79D;
+  --shadow-card: 0 1px 2px rgba(23,33,28,0.06), 0 1px 1px rgba(23,33,28,0.04);
+  --shadow-raised: 0 2px 6px rgba(23,33,28,0.08), 0 1px 2px rgba(23,33,28,0.06);
+  --shadow-pop: 0 8px 24px rgba(23,33,28,0.14), 0 2px 6px rgba(23,33,28,0.08);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --sidebar-width: 248px;
+  --sidebar-width-collapsed: 72px;
+  --tabbar-height: 64px;
+  --header-height: 64px;
+  --content-max: 1280px;
+  --reading-max: 720px;
+  --bp-phone: 600px;
+  --bp-desktop: 1024px;
+  --tap-target: 44px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --z-sticky: 10;
+  --z-nav: 20;
+  --z-overlay: 40;
+  --z-toast: 50;
+  --font-display: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display-weight: 300;
+  --display-tracking: -0.02em;
+  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.display { font-family: var(--font-display); font-size: 44px; line-height: 50px; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+.title { font-family: var(--font-display); font-size: 34px; line-height: 40px; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+.stat { font-family: var(--font-display); font-size: 34px; line-height: 40px; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+.heading { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+.card-title { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.field-label { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 500; }
+.body { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
+.transcript { font-family: var(--font-sans); font-size: 15px; line-height: 24px; font-weight: 400; }
+.small { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }

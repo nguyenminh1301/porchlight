@@ -156,4 +156,7 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+  `
+  ALTER TABLE residents ADD COLUMN tagline TEXT;
+  `,
 ];

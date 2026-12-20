@@ -19,6 +19,7 @@ All notable changes to this project are recorded here.
 - Unanswered calls are marked and retried on the configured delay; when the retries are used up the coordinator is alerted. Optional voicemail detection leaves a message with no personal details.
 - Texts only go out when `DEMO_SMS_TO` is set, and always to that number, so the fictional sample numbers are never texted.
 - Browser call simulator over the `/simulator` WebSocket: the same session engine, memory, tools and emergency guard as a phone call, with tool events for a "behind the scenes" view; nothing is dialled or texted, and calls are capped per hour. `POST /api/simulator/no-answer` practises a missed call.
+- Dashboard frame from the approved designs (sidebar, phone top bar and tab bar, live-call dot and needs badge) and a working Call simulator screen: pick a sample resident, chat as them, try the four moments, and watch check-ins, needs and the emergency guard update beside the chat.
 
 ### Changed
 

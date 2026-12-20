@@ -46,7 +46,7 @@ export async function registerSimulatorRoutes(app: FastifyInstance, { config, db
     return true;
   };
 
-  app.get("/simulator", { websocket: true }, (socket: WebSocket, request) => {
+  app.get("/ws/simulator", { websocket: true }, (socket: WebSocket, request) => {
     const log = request.log.child({ route: "simulator" });
     const send = (message: Record<string, unknown>) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
