@@ -1,6 +1,7 @@
 import type { LlmGateway, StreamMeta } from "../llm/gateway.js";
 import type { ChatMessage, ToolCall } from "../llm/types.js";
 import type { LatencyRecorder } from "./latency.js";
+import { EMERGENCY_SCRIPT, type EmergencyGuard } from "../safety/guard.js";
 import { systemPrompt, type CallBrief } from "./prompt.js";
 import { endOnlyToolbox, type SessionToolbox, type ToolOutcome } from "./toolbox.js";
 
@@ -29,6 +30,8 @@ export interface CallSessionOptions {
   toolbox?: SessionToolbox;
   /** After this many resident turns the agent is asked to start closing. */
   chatCapTurns?: number;
+  /** Checks every utterance before the model; a match plays the fixed script and ends the call. */
+  safety?: { guard: EmergencyGuard; onEmergency(phrase: string, utterance: string): Promise<void> };
   channel: "phone" | "simulator";
   latency: LatencyRecorder;
   logger: SessionLogger;
@@ -81,6 +84,11 @@ export class CallSession {
     const spoken = text.trim();
     if (!spoken) return;
     await this.cancelTurn();
+    const emergency = this.options.safety?.guard.check(spoken);
+    if (emergency) {
+      await this.handleEmergency(emergency.phrase, spoken);
+      return;
+    }
     this.residentTurns += 1;
     this.history.push({ role: "user", content: spoken });
     const cap = this.options.chatCapTurns;
@@ -91,6 +99,20 @@ export class CallSession {
     const done = this.runTurn(controller.signal, this.now());
     this.currentTurn = { controller, done };
     await done;
+  }
+
+  private async handleEmergency(phrase: string, utterance: string): Promise<void> {
+    const { transport, logger, safety } = this.options;
+    this.history.push({ role: "user", content: utterance });
+    this.history.push({ role: "assistant", content: EMERGENCY_SCRIPT });
+    transport.sendText(EMERGENCY_SCRIPT, true, { interruptible: false, preemptible: true });
+    logger.warn({ phrase }, "emergency phrase heard");
+    this.finish("emergency", EMERGENCY_SCRIPT);
+    try {
+      await safety?.onEmergency(phrase, utterance);
+    } catch (error) {
+      logger.error({ error: String(error) }, "emergency escalation failed");
+    }
   }
 
   /** The resident spoke over the agent; keep only what they actually heard. */

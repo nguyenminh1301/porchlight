@@ -4,6 +4,7 @@ import { getCall } from "../calls/repository.js";
 import type { Config } from "../config.js";
 import type { Database } from "../db/database.js";
 import type { LlmGateway } from "../llm/gateway.js";
+import type { SmsSender } from "../sms/sender.js";
 import { candidateUrls, isValidTwilioSignature } from "../twilio/signature.js";
 import { startCall, type RunningCall } from "./call-runner.js";
 import type { LatencyRecorder } from "./latency.js";
@@ -14,6 +15,7 @@ interface RelayContext {
   db: Database;
   gateway: LlmGateway;
   latency: LatencyRecorder;
+  sms: SmsSender;
 }
 
 type RelayMessage =
@@ -53,7 +55,7 @@ function relayTransport(socket: WebSocket): SessionTransport {
   };
 }
 
-export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency }: RelayContext): Promise<void> {
+export async function registerRelayRoute(app: FastifyInstance, { config, db, gateway, latency, sms }: RelayContext): Promise<void> {
   app.get("/relay", { websocket: true, preValidation: twilioHandshakeGuard(config) }, (socket, request) => {
     const log = request.log.child({ route: "relay" });
     let call: RunningCall | undefined;
@@ -77,7 +79,7 @@ export async function registerRelayRoute(app: FastifyInstance, { config, db, gat
             return;
           }
           call = startCall(
-            { db, gateway, latency, logger: log.child({ callId, callSid: setup.callSid }) },
+            { db, gateway, latency, sms, logger: log.child({ callId, callSid: setup.callSid }) },
             { callId, residentId: record.resident_id, channel: "phone", transport: relayTransport(socket), providerSid: setup.callSid },
           );
           log.info({ callId, callSid: setup.callSid }, "relay session started");

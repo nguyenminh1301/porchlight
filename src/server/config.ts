@@ -31,8 +31,12 @@ const configSchema = z.object({
   TWILIO_PHONE_NUMBER: optionalString,
   /** Every outbound call goes to this number, whoever the resident is. */
   DEMO_DIAL_TO: optionalString,
+  /** Every text goes to this number. Without it no real text is sent. */
+  DEMO_SMS_TO: optionalString,
   /** When set, call-placing endpoints require `Authorization: Bearer <ADMIN_TOKEN>`. */
   ADMIN_TOKEN: optionalString,
+  /** Detect answering machines and leave a short generic message. Adds a few seconds before the greeting. */
+  VOICEMAIL_DETECTION: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   MAX_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(6),
 });
 

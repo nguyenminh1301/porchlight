@@ -27,24 +27,43 @@ export function relayTwiml({ publicBaseUrl, welcomeGreeting, hints, parameters }
   );
 }
 
+/** Spoken to an answering machine. It carries no personal details. */
+export function voicemailTwiml(clubName: string): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Say>` +
+    escapeXml(`Hello, this is Porchlight from the ${clubName}, calling for a friendly check-in. We will try again later. Goodbye.`) +
+    `</Say><Hangup/></Response>`
+  );
+}
+
 export interface OutboundCallRequest {
   accountSid: string;
   authToken: string;
   from: string;
   to: string;
-  twiml: string;
+  /** Inline TwiML, or a URL Twilio fetches when the call is answered. */
+  twiml?: string;
+  url?: string;
+  statusCallback?: string;
+  machineDetection?: boolean;
   fetchImpl?: typeof fetch;
 }
 
 /** Places an outbound call with Twilio's REST API and returns the call SID. */
-export async function createOutboundCall({ accountSid, authToken, from, to, twiml, fetchImpl = fetch }: OutboundCallRequest): Promise<string> {
+export async function createOutboundCall(request: OutboundCallRequest): Promise<string> {
+  const { accountSid, authToken, from, to, twiml, url, statusCallback, machineDetection, fetchImpl = fetch } = request;
+  const params = new URLSearchParams({ To: to, From: from });
+  if (url) params.set("Url", url);
+  else if (twiml) params.set("Twiml", twiml);
+  if (statusCallback) params.set("StatusCallback", statusCallback);
+  if (machineDetection) params.set("MachineDetection", "DetectMessageEnd");
   const response = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Calls.json`, {
     method: "POST",
     headers: {
       authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
       "content-type": "application/x-www-form-urlencoded",
     },
-    body: new URLSearchParams({ To: to, From: from, Twiml: twiml }),
+    body: params,
   });
   const payload = (await response.json().catch(() => ({}))) as { sid?: string; message?: string; code?: number };
   if (!response.ok || !payload.sid) {

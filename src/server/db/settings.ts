@@ -7,6 +7,8 @@ export const settingsSchema = z.object({
   needTypes: z.array(z.string()),
   urgencyLevels: z.array(z.string()),
   emergencyPhrases: z.array(z.string()),
+  /** Longer phrases that start like an emergency phrase but are not one, e.g. "I fell asleep". */
+  emergencyExceptions: z.array(z.string()),
   chatCapTurns: z.number().int().positive(),
   recallSummaries: z.number().int().positive(),
   retry: z.object({ delayMinutes: z.number().int().positive(), maxRetries: z.number().int().nonnegative() }),
@@ -54,6 +56,7 @@ export const defaultSettings: Settings = {
     "call an ambulance",
     "I'm hurt",
   ],
+  emergencyExceptions: ["I fell asleep", "I fell in love", "I fell behind", "I fell for"],
   chatCapTurns: 6,
   recallSummaries: 3,
   retry: { delayMinutes: 120, maxRetries: 2 },
