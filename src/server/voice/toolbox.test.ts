@@ -37,6 +37,26 @@ describe("call tools", () => {
     expect(need).toEqual({ type: "groceries", status: "open", window_end: "2026-12-18T23:00:00.000Z" });
   });
 
+  it("counts a grocery request as the food check-in, once", async () => {
+    const { db, callId, tools } = setup();
+    const outcome = await tools.execute("create_need", JSON.stringify({ type: "groceries", description: "Milk and bread", urgency: "normal" }));
+    expect(outcome.checkin).toEqual({ slot: "food", value: "asked for help: Milk and bread" });
+    const again = await tools.execute("create_need", JSON.stringify({ type: "meal", description: "A hot meal", urgency: "normal" }));
+    expect(again.checkin).toBeUndefined();
+    expect(db.prepare("SELECT slot FROM call_checkins WHERE call_id = ?").all(callId)).toEqual([{ slot: "food" }]);
+  });
+
+  it("reports an emergency so the session can play the fixed script", async () => {
+    const { tools } = setup();
+    expect(await tools.execute("report_emergency", JSON.stringify({ what: "a fall" }))).toEqual({ result: "Emergency script playing.", emergency: "a fall" });
+    expect(tools.definitions.map((tool) => tool.name)).toContain("report_emergency");
+  });
+
+  it("marks the call as alerted when the coordinator is told", async () => {
+    const { tools } = setup();
+    expect((await tools.execute("escalate_urgent", JSON.stringify({ reason: "No heat at all" }))).alerted).toBe(true);
+  });
+
   it("schedules a callback in the future only", async () => {
     const { db, tools } = setup();
     expect((await tools.execute("schedule_callback", JSON.stringify({ when: "2026-12-17 10:00" }))).result).toMatch(/passed/);

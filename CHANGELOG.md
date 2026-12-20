@@ -30,4 +30,8 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- The emergency guard now hears a fall said in other words ("I just fell", "I just fall", "I fell down", "I've had a fall", "I fel"), while "I fell asleep" or "if I fall" still pass through. When the model hears an emergency the words missed, it hands over to the same fixed 911 script, and the simulator shows which of the two caught it.
+- The 911 script now says Porchlight cannot make that call for them, and the agent is told never to offer to call anyone.
+- After the coordinator has been alerted, every goodbye ends with what to do if the resident is hurt or it gets worse.
+- A request logged during a call also ticks off its check-in topic (groceries count as food), and the agent logs requests and topics as soon as they come up.
 - Production builds install the build tools even when `NODE_ENV` is `production`, so the Render build no longer fails.

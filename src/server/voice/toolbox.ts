@@ -15,7 +15,27 @@ export interface ToolOutcome {
   endReason?: string;
   /** Set when the tool logged a need for the volunteers. */
   needId?: string;
+  /** Set when the model heard an emergency: the session plays the fixed 911 script and ends the call. */
+  emergency?: string;
+  /** Set when the coordinator was alerted, so the goodbye carries the safety line. */
+  alerted?: boolean;
+  /** A check-in topic filled in as a side effect, for the simulator's list. */
+  checkin?: { slot: string; value: string };
 }
+
+/** Which check-in topic a request answers, so asking for groceries counts as talking about food. */
+const NEED_SLOT: Record<string, string> = {
+  groceries: "food",
+  meal: "food",
+  warmth: "warmth",
+  visit: "social",
+  snow: "errands",
+  repair: "errands",
+  ride: "errands",
+  errand: "errands",
+  tech: "errands",
+  phone: "errands",
+};
 
 export interface SessionToolbox {
   definitions: ToolDefinition[];
@@ -90,7 +110,8 @@ export function callToolbox(options: {
     },
     {
       name: "create_need",
-      description: "Create a request for the student volunteers, after confirming what, when and how urgent.",
+      description:
+        "Create a request for the student volunteers as soon as the resident asks for help with something. Use your best understanding; ask about timing afterwards if it matters.",
       parameters: {
         type: "object",
         properties: {
@@ -112,6 +133,12 @@ export function callToolbox(options: {
         properties: { when: { type: "string", description: "Local time YYYY-MM-DD HH:MM" } },
         required: ["when"],
       },
+    },
+    {
+      name: "report_emergency",
+      description:
+        "The resident describes an emergency happening now: a fall, being hurt, trouble breathing, chest pain, fire or gas. Call it at once instead of replying; Porchlight then tells them to call 911 and alerts the coordinator.",
+      parameters: { type: "object", properties: { what: { type: "string", description: "A few words, e.g. 'a fall'" } }, required: ["what"] },
     },
     {
       name: "escalate_urgent",
@@ -159,7 +186,17 @@ export function callToolbox(options: {
           id, residentId, callId, type, args.description, urgency,
           args.window_start ? localToIso(args.window_start, timezone) : null, windowEnd, type === "visit" ? 1 : 0, now().toISOString(),
         );
-        return { result: "Request saved. The club will find a student and confirm; do not promise a specific person or time.", needId: id };
+        const slot = NEED_SLOT[type];
+        let checkin: ToolOutcome["checkin"];
+        if (slot && settings.checkinSlots.includes(slot)) {
+          const logged = db.prepare("SELECT 1 FROM call_checkins WHERE call_id = ? AND slot = ?").get(callId, slot);
+          if (!logged) {
+            const value = `asked for help: ${args.description}`.slice(0, 120);
+            db.prepare("INSERT INTO call_checkins (call_id, slot, value, note, created_at) VALUES (?, ?, ?, NULL, ?)").run(callId, slot, value, now().toISOString());
+            checkin = { slot, value };
+          }
+        }
+        return { result: "Request saved. The club will find a student and confirm; do not promise a specific person or time.", needId: id, checkin };
       }
       case "schedule_callback": {
         const args = parseJson(rawArguments, z.object({ when: localDateTime }));
@@ -173,7 +210,11 @@ export function callToolbox(options: {
         const args = parseJson(rawArguments, z.object({ reason: z.string().min(3).max(300) }));
         if (!args) return { result: "Not sent: say briefly what is urgent." };
         await escalateUrgent?.(args.reason);
-        return { result: "The coordinator has been alerted. Tell the resident someone from the club will be in touch soon." };
+        return { result: "The coordinator has been alerted. Tell the resident someone from the club will be in touch soon.", alerted: true };
+      }
+      case "report_emergency": {
+        const args = parseJson(rawArguments, z.object({ what: z.string().min(1).max(80) }));
+        return { result: "Emergency script playing.", emergency: args?.what ?? "an emergency" };
       }
       default:
         return endOnlyToolbox.execute(name, rawArguments);
