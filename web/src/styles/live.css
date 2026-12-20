@@ -60,3 +60,6 @@
   .ev { margin-left: 0; align-items: flex-start; flex-wrap: wrap; }
   .ev-t { margin-left: 24px; }
 }
+.callbar--sample .wave i { animation: none; opacity: 0.45; }
+.live-chip--light.live-chip--sample { color: var(--ink-muted); }
+.live-chip--light.live-chip--sample i { background: var(--ink-muted); box-shadow: none; }

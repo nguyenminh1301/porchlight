@@ -6,21 +6,40 @@ import type { TranscriptLine } from "../calls/repository.js";
 const urgency = z.enum(["none", "low", "normal", "high", "urgent"]);
 const mood = z.enum(["good", "fair", "low", "calm", "unknown"]);
 
+/**
+ * A list of short strings. Models sometimes send an object ({"hobby": "gardening"}) or a single string
+ * instead of an array, so those are turned into a list rather than failing the whole summary.
+ */
+function textList(maxItems?: number) {
+  return z.preprocess(
+    (value) => {
+      if (value === null || value === undefined) return [];
+      if (typeof value === "string") return value.trim() ? [value] : [];
+      if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item : JSON.stringify(item)));
+      if (typeof value === "object") return Object.entries(value).map(([key, item]) => (typeof item === "string" ? `${key}: ${item}` : key));
+      return value;
+    },
+    z
+      .array(z.string())
+      .transform((items) => items.map((item) => item.slice(0, 160)).filter(Boolean).slice(0, maxItems ?? items.length)),
+  );
+}
+
 export const summarySchema = z.object({
-  summary: z.string().min(1).max(600),
+  summary: z.string().min(1).transform((text) => text.slice(0, 600)),
   checkin: z.record(z.string(), z.string()).default({}),
-  follow_ups: z.array(z.string().max(160)).max(3).default([]),
-  facts: z.array(z.string().max(160)).max(5).default([]),
-  risks: z.array(z.string().max(160)).max(3).default([]),
-  needs_mentioned: z.array(z.string().max(160)).default([]),
+  follow_ups: textList(3),
+  facts: textList(5),
+  risks: textList(3),
+  needs_mentioned: textList(),
   mood: mood.default("unknown"),
   urgency: urgency.default("none"),
 });
 export type CallSummary = z.infer<typeof summarySchema>;
 
 export const verificationSchema = z.object({
-  unsupported: z.array(z.string()).default([]),
-  missed_needs: z.array(z.string()).default([]),
+  unsupported: textList(),
+  missed_needs: textList(),
   urgency: urgency.optional(),
   notes: z.string().default(""),
 });

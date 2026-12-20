@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { currentPhoneCall } from "../calls/current.js";
 import { REAL_NEED } from "../calls/repository.js";
 import { json, type Database } from "../db/database.js";
 import { readSettings } from "../db/settings.js";
@@ -47,7 +48,10 @@ function residentChips(row: ResidentRow): string[] {
   return chips.slice(0, 3);
 }
 
-export async function registerOverviewRoutes(app: FastifyInstance, { db, now }: { db: Database; now: () => Date }): Promise<void> {
+export async function registerOverviewRoutes(
+  app: FastifyInstance,
+  { db, now, isRunning = () => false }: { db: Database; now: () => Date; isRunning?: (callId: string) => boolean },
+): Promise<void> {
   app.get("/api/overview", async () => {
     const at = now();
     const settings = readSettings(db);
@@ -63,9 +67,8 @@ export async function registerOverviewRoutes(app: FastifyInstance, { db, now }: 
         .get(id) as unknown as ResidentRow;
 
     // The live call, with a line on what happened so far.
-    const liveRow = db
-      .prepare("SELECT id, resident_id, started_at FROM calls WHERE status = 'in_progress' AND channel = 'phone' ORDER BY started_at DESC LIMIT 1")
-      .get() as { id: string; resident_id: string; started_at: string } | undefined;
+    const current = currentPhoneCall(db, isRunning);
+    const liveRow = current ? { id: current.id, resident_id: current.residentId, started_at: current.startedAt } : undefined;
     let live = null;
     if (liveRow) {
       const who = resident(liveRow.resident_id);
@@ -79,7 +82,7 @@ export async function registerOverviewRoutes(app: FastifyInstance, { db, now }: 
       const line = need
         ? `${who.preferred_name} asked for help: ${need.description.toLowerCase()}. Porchlight logged it as a need${need.volunteer ? ` and found ${need.volunteer.split(" ")[0]} nearby` : ""}.`
         : (summary ?? `Porchlight is checking in with ${who.preferred_name}.`);
-      live = { callId: liveRow.id, resident: { id: who.id, name: displayName(who), photoKey: who.photo_key }, startedAt: liveRow.started_at, line };
+      live = { callId: liveRow.id, resident: { id: who.id, name: displayName(who), photoKey: who.photo_key }, startedAt: liveRow.started_at, line, sample: current!.sample, frozenSeconds: current!.frozenSeconds };
     }
 
     // Tonight in numbers.
