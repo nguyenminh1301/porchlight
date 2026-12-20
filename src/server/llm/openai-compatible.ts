@@ -44,6 +44,8 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   readonly name: string;
   readonly model: string;
   private readonly options: OpenAiCompatibleOptions;
+  /** Set once the provider refuses our reasoning setting, so later requests leave it to the model's default. */
+  private dropReasoning = false;
 
   constructor(options: OpenAiCompatibleOptions) {
     this.options = options;
@@ -59,6 +61,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       messages: request.messages.map(toWireMessage),
       ...extraBody,
     };
+    if (this.dropReasoning) delete body.reasoning_effort;
     if (request.maxTokens) body.max_tokens = request.maxTokens;
     if (request.responseFormat === "json") body.response_format = { type: "json_object" };
     if (request.tools?.length) {
@@ -68,14 +71,27 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       }));
     }
 
-    const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(body),
-      signal: request.signal,
-    });
+    const post = () =>
+      fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body),
+        signal: request.signal,
+      });
+    let response = await post();
+    let detail = "";
+    if (response.status === 400 && "reasoning_effort" in body) {
+      detail = await response.text().catch(() => "");
+      // Each model accepts its own set of thinking levels; if ours is refused, use the model's default.
+      if (/thinking|reasoning/i.test(detail)) {
+        this.dropReasoning = true;
+        delete body.reasoning_effort;
+        response = await post();
+        detail = "";
+      }
+    }
     if (!response.ok || !response.body) {
-      const detail = await response.text().catch(() => "");
+      if (!detail) detail = await response.text().catch(() => "");
       throw new Error(`${this.name} returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
     }
 
