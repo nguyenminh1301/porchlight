@@ -163,4 +163,7 @@ export const migrations: string[] = [
   -- Offers in the sample story stay as written; only offers sent by text time out.
   ALTER TABLE assignments ADD COLUMN times_out INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  ALTER TABLE residents ADD COLUMN care_changed_at TEXT;
+  `,
 ];

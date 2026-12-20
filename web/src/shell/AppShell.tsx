@@ -60,7 +60,7 @@ function Brand() {
   );
 }
 
-export function AppShell({ active, children }: { active: ScreenKey; children: ReactNode }) {
+export function AppShell({ active, back, children }: { active: ScreenKey; back?: { label: string; path: string }; children: ReactNode }) {
   const shell = useShellData();
   const extra = (key: ScreenKey) => {
     if (key === "live" && shell?.liveCall) return <span className="dot-live" aria-label="A call is live" />;
@@ -108,7 +108,14 @@ export function AppShell({ active, children }: { active: ScreenKey; children: Re
       </aside>
       <div>
         <header className="topbar phone-only">
-          <Brand />
+          {back ? (
+            <a className="back" href={back.path} onClick={linkClick(back.path)}>
+              <Icon name="chevron-left" size={22} />
+              <span>{back.label}</span>
+            </a>
+          ) : (
+            <Brand />
+          )}
           <Avatar photoKey="jordan" name={shell?.coordinatorName ?? "Coordinator"} />
         </header>
         <main className="main">
