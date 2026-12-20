@@ -15,6 +15,7 @@ import { registerLiveRoutes } from "./routes/live.js";
 import { registerNeedRoutes } from "./routes/needs.js";
 import { registerOverviewRoutes } from "./routes/overview.js";
 import { registerResidentRoutes } from "./routes/residents.js";
+import { registerVolunteerRoutes } from "./routes/volunteers.js";
 import { Scheduler } from "./scheduler/scheduler.js";
 import { createSmsSender, type SmsSender } from "./sms/sender.js";
 import type { createOutboundCall } from "./twilio/calls.js";
@@ -100,6 +101,7 @@ export async function buildApp({
   await registerNeedRoutes(app, { db, now, sms: texts });
   await registerResidentRoutes(app, { db, now });
   await registerLiveRoutes(app, { db, now, live });
+  await registerVolunteerRoutes(app, { db, now });
   await registerSimulatorRoutes(app, { config, db, gateway: llm, latency, now });
   await registerCallRoutes(app, { config, db, latency, dialer, sms: texts, now });
 

@@ -140,7 +140,14 @@ export function rankCandidates(db: Database, needId: string, settings: Settings,
         .get(volunteer.id, volunteer.id, need.resident_id) as { n: number }
     ).n;
 
+    // Spread the work: students without a finished job in the last 30 days get a small lift.
+    const recent = (
+      db
+        .prepare("SELECT count(*) AS n FROM assignments WHERE (volunteer_id = ? OR partner_id = ?) AND status = 'completed' AND completed_at >= ?")
+        .get(volunteer.id, volunteer.id, new Date(now.getTime() - 30 * 86_400_000).toISOString()) as { n: number }
+    ).n;
     const score =
+      (recent === 0 ? w.load * 0.5 : 0) +
       w.skill * 1 +
       w.availability * 1 +
       w.distance * Math.max(0, 1 - miles / 2) +
@@ -151,6 +158,7 @@ export function rankCandidates(db: Database, needId: string, settings: Settings,
     if (sameKind > 0) reasons.push(`Has done ${sameKind} ${need.type} job${sameKind === 1 ? "" : "s"}`);
     if (visitedBefore > 0) reasons.push(`Has helped ${need.preferred_name} before`);
     if (need.type === "ride") reasons.push("Has a car");
+    if (recent === 0) reasons.push("No job yet this month");
     candidates.push({ volunteerId: volunteer.id, name: volunteer.name, score: Math.round(score * 100) / 100, distanceMi: Math.round(miles * 10) / 10, reasons });
   }
   return candidates.sort((a, b) => b.score - a.score || a.distanceMi - b.distanceMi);

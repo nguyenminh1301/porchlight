@@ -9,6 +9,7 @@ import { Overview } from "./screens/Overview";
 import { ResidentDetail } from "./screens/ResidentDetail";
 import { Residents } from "./screens/Residents";
 import { Simulator } from "./screens/Simulator";
+import { Volunteers } from "./screens/Volunteers";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/live.css";
@@ -16,6 +17,7 @@ import "./styles/needs.css";
 import "./styles/overview.css";
 import "./styles/residents.css";
 import "./styles/simulator.css";
+import "./styles/volunteers.css";
 
 function App() {
   const path = usePath();
@@ -26,6 +28,7 @@ function App() {
   else if (active === "overview") screen = <Overview />;
   else if (active === "live") screen = <Live />;
   else if (active === "needs") screen = <Needs />;
+  else if (active === "volunteers") screen = <Volunteers />;
   else if (residentId) screen = <ResidentDetail key={residentId} id={residentId} />;
   else if (active === "residents") screen = <Residents />;
   else screen = <Placeholder title={SCREENS[active].label} />;
