@@ -5,6 +5,7 @@ export interface ShellData {
   coordinatorName: string;
   needsWaiting: number;
   liveCall: boolean;
+  phoneReady: boolean;
 }
 
 export interface ResidentCard {

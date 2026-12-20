@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { getJson, postJson, putJson } from "../api";
+import { useEffect, useState } from "react";
+import { getJson, postJson, putJson, type ShellData } from "../api";
 import { mmss, useElapsed, usePoll } from "../hooks/usePoll";
-import { linkClick } from "../router";
+import { linkClick, navigate } from "../router";
 import { Avatar } from "../ui/Avatar";
 import { Care, type CareLevel } from "../ui/Care";
 import { Icon } from "../ui/Icon";
@@ -80,6 +80,18 @@ export function ResidentDetail({ id }: { id: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [plan, setPlan] = useState<{ days: string[]; time: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [phoneReady, setPhoneReady] = useState(false);
+  const [calling, setCalling] = useState<"idle" | "confirm" | "busy">("idle");
+
+  useEffect(() => {
+    let alive = true;
+    getJson<ShellData>("/api/shell")
+      .then((shell) => alive && setPhoneReady(shell.phoneReady))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (error && !data) return <p className="muted">This neighbor could not be found.</p>;
   if (!data) return <div aria-busy="true" />;
@@ -92,6 +104,18 @@ export function ResidentDetail({ id }: { id: string }) {
       reload();
     } catch {
       setMessage("That did not save. Please try again.");
+    }
+  };
+
+  const ringPhone = async () => {
+    setCalling("busy");
+    setMessage(null);
+    try {
+      await postJson("/api/calls", { residentId: data.id });
+      navigate("/live");
+    } catch (problem) {
+      setCalling("confirm");
+      setMessage(problem instanceof Error ? `The call did not start: ${problem.message}.` : "The call did not start.");
     }
   };
 
@@ -118,6 +142,12 @@ export function ResidentDetail({ id }: { id: string }) {
           </div>
         </div>
         <div className="head-actions">
+          {phoneReady && !data.live ? (
+            <button className="btn btn--ghost" type="button" onClick={() => setCalling("confirm")}>
+              <Icon name="phone" size={18} />
+              Call now
+            </button>
+          ) : null}
           <button className="btn btn--ghost" type="button" onClick={() => setPlan({ days: data.plan.callDays, time: data.plan.callTime })}>
             <Icon name="pencil" size={18} />
             Edit
@@ -128,6 +158,24 @@ export function ResidentDetail({ id }: { id: string }) {
           </button>
         </div>
       </div>
+
+      {calling !== "idle" ? (
+        <div className="card editor">
+          <span className="editor-l">Call {data.preferredName} now?</span>
+          <p className="who-sub rd-call-note">
+            Porchlight rings your demo phone, and you answer as {data.preferredName}. This is a real call, so it costs a little on your Twilio account.
+          </p>
+          <div className="editor-actions">
+            <button type="button" className="btn btn--ghost" onClick={() => setCalling("idle")} disabled={calling === "busy"}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--pine" onClick={() => void ringPhone()} disabled={calling === "busy"}>
+              <Icon name="phone" size={18} />
+              {calling === "busy" ? "Ringing" : "Ring my phone"}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {note !== null ? (
         <form

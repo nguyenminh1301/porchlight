@@ -54,7 +54,7 @@ function residentCards(db: Database, ids: string[]): ResidentCard[] {
   });
 }
 
-export async function registerDashboardRoutes(app: FastifyInstance, { db }: { db: Database }): Promise<void> {
+export async function registerDashboardRoutes(app: FastifyInstance, { db, phoneReady = false }: { db: Database; phoneReady?: boolean }): Promise<void> {
   /** What every screen's frame shows: club, coordinator, the live dot and the needs badge. */
   app.get("/api/shell", async () => {
     const club = db.prepare("SELECT name, coordinator_name FROM clubs LIMIT 1").get() as { name: string; coordinator_name: string } | undefined;
@@ -65,6 +65,8 @@ export async function registerDashboardRoutes(app: FastifyInstance, { db }: { db
       coordinatorName: club?.coordinator_name ?? "",
       needsWaiting: waiting.n,
       liveCall: live.n > 0,
+      /** True when this server can place a real call to the demo phone. */
+      phoneReady,
     };
   });
 

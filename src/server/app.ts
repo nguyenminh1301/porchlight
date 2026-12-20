@@ -101,7 +101,10 @@ export async function buildApp({
   });
 
   await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts, now, live });
-  await registerDashboardRoutes(app, { db });
+  const phoneReady = Boolean(
+    config.TWILIO_ACCOUNT_SID && config.TWILIO_AUTH_TOKEN && config.TWILIO_PHONE_NUMBER && config.DEMO_DIAL_TO && config.PUBLIC_BASE_URL,
+  );
+  await registerDashboardRoutes(app, { db, phoneReady });
   await registerOverviewRoutes(app, { db, now });
   await registerNeedRoutes(app, { db, now, sms: texts });
   await registerResidentRoutes(app, { db, now });
