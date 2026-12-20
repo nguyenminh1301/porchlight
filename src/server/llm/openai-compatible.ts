@@ -60,6 +60,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       ...extraBody,
     };
     if (request.maxTokens) body.max_tokens = request.maxTokens;
+    if (request.responseFormat === "json") body.response_format = { type: "json_object" };
     if (request.tools?.length) {
       body.tools = request.tools.map((tool) => ({
         type: "function",

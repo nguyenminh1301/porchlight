@@ -44,8 +44,8 @@ export async function buildApp({ config, webRoot, startedAt = new Date(), gatewa
     return loadSampleData(db, readSampleFile(samplePath));
   });
 
-  await registerRelayRoute(app, { config, gateway: llm, latency });
-  await registerCallRoutes(app, { config, latency, placeCall });
+  await registerRelayRoute(app, { config, db, gateway: llm, latency });
+  await registerCallRoutes(app, { config, db, latency, placeCall });
 
   if (webRoot && existsSync(webRoot)) {
     await app.register(fastifyStatic, { root: webRoot, wildcard: false });

@@ -86,6 +86,16 @@ export class LlmGateway {
     }
   }
 
+  /** Runs a request to completion and returns the whole text, for summaries and checks. */
+  async complete(purpose: LlmPurpose, request: ChatRequest): Promise<{ text: string; meta?: StreamMeta }> {
+    let meta: StreamMeta | undefined;
+    let text = "";
+    for await (const event of this.stream(purpose, request, (value) => (meta = value))) {
+      if (event.type === "text") text += event.text;
+    }
+    return { text, meta };
+  }
+
   private withBudget<T>(promise: Promise<T>): Promise<T | typeof TIMED_OUT> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
