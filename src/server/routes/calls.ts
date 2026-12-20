@@ -5,10 +5,9 @@ import { planRetry } from "../calls/retry.js";
 import type { Config } from "../config.js";
 import type { Database } from "../db/database.js";
 import { readSettings } from "../db/settings.js";
-import { handleVolunteerReply } from "../matching/offers.js";
 import { escalate } from "../safety/escalation.js";
 import type { SmsSender } from "../sms/sender.js";
-import { escapeXml, voicemailTwiml } from "../twilio/calls.js";
+import { voicemailTwiml } from "../twilio/calls.js";
 import { candidateUrls, isValidTwilioSignature } from "../twilio/signature.js";
 import type { LatencyRecorder } from "../voice/latency.js";
 import { hasAdminToken } from "./admin.js";
@@ -116,17 +115,6 @@ export async function registerCallRoutes(app: FastifyInstance, context: CallsCon
     const params = (request.body ?? {}) as Record<string, string>;
     request.log.info({ callSid: params.CallSid, status: params.SessionStatus, handoff: params.HandoffData }, "relay session ended");
     return reply.type("text/xml").send(HANGUP);
-  });
-
-  /** A volunteer's text back: YES, NO or DONE <hours>. The answer goes back as the reply text. */
-  app.post("/twilio/sms", async (request, reply) => {
-    if (!signedByTwilio(request)) return reply.code(403).send({ error: "Invalid signature" });
-    const params = (request.body ?? {}) as Record<string, string>;
-    const answer = await handleVolunteerReply(
-      { db, sms, logger: request.log, now, demoPhone: config.DEMO_SMS_TO },
-      { from: params.From ?? "", body: (params.Body ?? "").slice(0, 320) },
-    );
-    return reply.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeXml(answer)}</Message></Response>`);
   });
 
   app.get("/api/latency", async () => ({ summary: latency.summary(), recent: latency.recent(20) }));

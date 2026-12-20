@@ -89,7 +89,6 @@ export async function registerNeedRoutes(app: FastifyInstance, { db, now, sms }:
        FROM assignments a JOIN volunteers v ON v.id = a.volunteer_id LEFT JOIN volunteers p ON p.id = a.partner_id
        WHERE a.need_id = ? AND a.status IN (?, ?) ORDER BY a.offered_at DESC LIMIT 1`,
     );
-    const lastText = db.prepare("SELECT body FROM sms_log WHERE assignment_id = ? AND direction = 'out' AND created_at <= ? ORDER BY created_at DESC LIMIT 1");
     type AssignmentRow = {
       id: string;
       status: string;
@@ -118,7 +117,6 @@ export async function registerNeedRoutes(app: FastifyInstance, { db, now, sms }:
         const reasons = json.parse<string[]>(offer?.reasons ?? "[]", []);
         const distance = reasons.find((reason) => reason.endsWith("mi away"));
         const why = reasons.filter((reason) => reason !== distance && !/^Free (\w{3} )?until/.test(reason)).map(sentence).join(" ");
-        const text = offer ? (lastText.get(offer.id, iso) as { body: string } | undefined)?.body : undefined;
         return {
           id: row.id,
           type: row.type,
@@ -135,7 +133,6 @@ export async function registerNeedRoutes(app: FastifyInstance, { db, now, sms }:
                 line: [distance, offer.free_until ? `free until ${hhmmLabel(offer.free_until, true)}` : null].filter(Boolean).join(" \u00b7 "),
                 why: why || "Best fit for the skill, distance and time.",
                 partner: offer.partner_name,
-                text: text ?? null,
               }
             : null,
           note: offer ? null : (row.match_note ?? "No student is free in time yet."),
@@ -156,7 +153,7 @@ export async function registerNeedRoutes(app: FastifyInstance, { db, now, sms }:
               name: taken.name,
               photoKey: taken.photo_key,
               partner: taken.partner_name,
-              line: taken.responded_at ? `${byCoordinator ? "Assigned by you" : "Said YES by text"} at ${clockLabel(taken.responded_at, row.timezone)}` : "Taken",
+              line: taken.responded_at ? `${byCoordinator ? "Assigned by you" : "Took it"} at ${clockLabel(taken.responded_at, row.timezone)}` : "Taken",
               onTheWay: taken.busy_with !== null,
             }
           : null,

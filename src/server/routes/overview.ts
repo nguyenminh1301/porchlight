@@ -3,7 +3,7 @@ import { currentPhoneCall } from "../calls/current.js";
 import { REAL_NEED } from "../calls/repository.js";
 import { json, type Database } from "../db/database.js";
 import { readSettings } from "../db/settings.js";
-import { clockLabel, hhmmLabel, localDayBounds, localParts } from "../db/time.js";
+import { clockLabel, dayLabel, hhmmLabel, localDayBounds, localParts } from "../db/time.js";
 import { needsColdSnapCall } from "../scheduler/planner.js";
 import { isColdSnap, latestForecast } from "../weather/state.js";
 
@@ -249,11 +249,43 @@ export async function registerOverviewRoutes(
         onShift: onShift.n,
         checkSoon: checkSoon.n,
       },
+      alerts: openAlerts(zone, at),
       needs,
       calls,
       upNext,
       onShift: shift.slice(0, 3),
     };
   });
+
+  /** Alerts the coordinator has not marked seen yet, newest first: emergencies, urgent problems and missed calls. */
+  function openAlerts(zone: string, at: Date) {
+    const rows = db
+      .prepare(
+        `SELECT a.id, a.kind, a.message, a.created_at, r.id AS resident_id, r.name, r.preferred_name, r.photo_key
+         FROM alerts a JOIN residents r ON r.id = a.resident_id
+         WHERE a.acknowledged_at IS NULL AND a.created_at <= ? ORDER BY a.created_at DESC LIMIT 5`,
+      )
+      .all(at.toISOString()) as Array<{ id: string; kind: string; message: string; created_at: string; resident_id: string; name: string; preferred_name: string; photo_key: string | null }>;
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind === "emergency" ? "emergency" : row.kind === "urgent" ? "urgent" : "missed",
+      label: ALERT_LABEL[row.kind] ?? "Alert",
+      resident: { id: row.resident_id, name: displayName(row), photoKey: row.photo_key },
+      message: row.message,
+      when: `${dayLabel(row.created_at, zone)}, ${clockLabel(row.created_at, zone)}`,
+    }));
+  }
+
+  /** The coordinator has seen an alert; it leaves the Overview and stops raising the neighbor's care level. */
+  app.post<{ Params: { id: string } }>("/api/alerts/:id/seen", async (request, reply) => {
+    const result = db.prepare("UPDATE alerts SET acknowledged_at = ? WHERE id = ? AND acknowledged_at IS NULL").run(now().toISOString(), request.params.id);
+    if (result.changes === 0) {
+      const exists = db.prepare("SELECT 1 FROM alerts WHERE id = ?").get(request.params.id);
+      if (!exists) return reply.code(404).send({ error: "Unknown alert" });
+    }
+    return { ok: true };
+  });
 }
+
+const ALERT_LABEL: Record<string, string> = { emergency: "Emergency", urgent: "Urgent", missed_calls: "Missed calls" };
 

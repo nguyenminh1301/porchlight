@@ -119,7 +119,7 @@ export async function registerScheduleRoutes(app: FastifyInstance, { db, now }: 
     need.assignment_status === "accepted"
       ? `${need.volunteer_name?.split(" ")[0]} is on it`
       : need.assignment_status === "offered"
-        ? `Texted to ${need.volunteer_name?.split(" ")[0]}, waiting for YES`
+        ? `Suggested ${need.volunteer_name?.split(" ")[0]}, waiting for you to assign`
         : (need.match_note ?? "No student yet");
   const needTime = (need: NeedRow, tz: string) => (need.window_start ? clockLabel(need.window_start, tz) : need.window_end ? `By ${clockLabel(need.window_end, tz, true)}` : "");
 

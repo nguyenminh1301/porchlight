@@ -432,7 +432,7 @@ export function Settings() {
             <div className="card-head">
               <h3>Safety</h3>
             </div>
-            <p className="st-lead">If a neighbor says one of these, Porchlight stops the chat, tells them to call 911 now and texts the coordinator. The AI can’t change this.</p>
+            <p className="st-lead">If a neighbor says one of these, Porchlight plays a fixed message telling them to call 911, stays on the line and puts an alert on the Overview. The AI can’t change this.</p>
             <div className="st-words">
               {rules.emergencyPhrases.map((item) => (
                 <span key={item} className="st-wchip">
@@ -466,7 +466,7 @@ export function Settings() {
                 />
               )}
             </div>
-            <Row title="Coordinator phone" help="Gets every alert by text.">
+            <Row title="Coordinator phone" help="Kept on the club record. Alerts show on the Overview.">
               <input className="st-field st-field--phone num" aria-label="Coordinator phone" value={rules.coordinatorPhone} onChange={(event) => set("coordinatorPhone", event.target.value)} />
             </Row>
           </section>

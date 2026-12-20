@@ -75,4 +75,16 @@ describe("POST /api/needs/:id/assign", () => {
     await app.inject({ method: "POST", url: "/api/needs/n-lan-ride/assign", payload: { volunteerId: "marcus" } });
     expect(db.prepare("SELECT volunteer_id, status FROM assignments WHERE need_id = 'n-lan-ride'").get()).toEqual({ volunteer_id: "marcus", status: "accepted" });
   });
+
+  it("lists alerts not yet seen, and takes one off once it is marked seen", async () => {
+    const { app, db } = await setup();
+    const { escalate } = await import("../safety/escalation.js");
+    const id = await escalate({ db, sms: new LogOnlySmsSender(), logger: silentLogger, now: () => NOW }, { residentId: "walt", callId: null, kind: "emergency", message: 'Said "I fell" on the call and was told to call 911.' });
+    const before = (await app.inject({ url: "/api/overview" })).json();
+    expect(before.alerts[0]).toMatchObject({ id, kind: "emergency", label: "Emergency", resident: { id: "walt" }, message: expect.stringContaining("I fell") });
+    expect((await app.inject({ method: "POST", url: `/api/alerts/${id}/seen` })).statusCode).toBe(200);
+    const after = (await app.inject({ url: "/api/overview" })).json();
+    expect(after.alerts.find((alert: { id: string }) => alert.id === id)).toBeUndefined();
+    expect((await app.inject({ method: "POST", url: "/api/alerts/al-nope/seen" })).statusCode).toBe(404);
+  });
 });

@@ -1,6 +1,6 @@
 # Porchlight
 
-Porchlight phones older neighbors who live alone for a short, friendly check-in, remembers what they said last time, and turns anything they need into a task for a student volunteer club. Students accept tasks by text message. A coordinator dashboard shows who needs attention, what is open and who is doing what.
+Porchlight phones older neighbors who live alone for a short, friendly check-in, remembers what they said last time, and turns anything they need into a task for a student volunteer club. Porchlight suggests the best student for each task, and a coordinator dashboard shows who needs attention, what is open and who is doing what. The coordinator assigns tasks and sees alerts there; Porchlight sends no text messages.
 
 Porchlight is not an emergency service and gives no medical advice. It runs on fictional sample data.
 
@@ -12,11 +12,11 @@ Open the live demo at https://porchlight-py9g.onrender.com (the free host can ta
 
 The demo clock starts at 7:14 PM on a winter Thursday. Porchlight has finished 18 of tonight's 24 calls and is on the phone with Maggie, whose porch steps iced over.
 
-1. **Overview** shows who needs attention tonight and the call in progress.
+1. **Overview** shows alerts, who needs attention tonight and the call in progress.
 2. **Live call** shows Maggie's transcript and the need Porchlight logged from it.
-3. **Needs queue** shows that need offered to Theo, the closest student who can shovel snow.
+3. **Needs queue** shows that need with Theo suggested, the closest student who can shovel snow. Assign confirms him.
 4. **Residents** shows each neighbor's care level and the reasons behind it.
-5. **Call simulator** lets you play any neighbor and talk to Porchlight by typing. It runs the same call engine as a phone call, with no phone and no texts. Try saying you are out of groceries, or "I fell".
+5. **Call simulator** lets you play any neighbor and talk to Porchlight by typing. It runs the same call engine as a phone call, with no phone. Try saying you are out of groceries, or "I fell".
 6. **Schedule** and **Settings** show how calls are planned and every rule Porchlight follows.
 
 Looking around needs no account. Saving a change asks for the coordinator password, so the demo stays the same for every visitor.
@@ -31,7 +31,7 @@ Looking around needs no account. Saving a change asks for the coordinator passwo
 | Voice calls (Twilio ConversationRelay) | Built, live test pending |
 | Memory, needs and safety guard | Done |
 | Web call simulator | Done |
-| Volunteer matching over SMS | Done |
+| Volunteer matching and alerts on the dashboard | Done |
 | Care levels, weather and call scheduler | Done |
 | Dashboard screens | Done |
 
@@ -59,7 +59,6 @@ Switches worth knowing (all in `.env.example`):
 - `DEMO_CLOCK=day0` starts the clock at 7:14 PM on the sample story's Thursday, so the dashboard matches the demo.
 - `WEATHER_SOURCE=sample` replays the story's cold snap; `open-meteo` uses the real forecast.
 - `AUTO_DIAL=true` lets the scheduler place calls when they fall due. It is off by default because every call rings `DEMO_DIAL_TO` and costs money.
-- Real texts go out only when `DEMO_SMS_TO` is set, and always to that number.
 - `ADMIN_TOKEN` is the coordinator password. When it is set, anyone can look around and use the simulator, but saving a change asks for it.
 
 To let Twilio reach a local server, expose it with a tunnel, for example `cloudflared tunnel --url http://localhost:3000`, and set `PUBLIC_BASE_URL` to the tunnel's address.

@@ -203,7 +203,7 @@ function SimulatorCall({
               const index = current.findIndex((need) => !need.match);
               return index === -1 ? current : current.map((need, at) => (at === index ? { ...need, match } : need));
             });
-            step(match.volunteer ? `Picked ${firstName(match.volunteer)} for it (practice, no text sent)` : "No student is free for it yet");
+            step(match.volunteer ? `Picked ${firstName(match.volunteer)} for it (practice)` : "No student is free for it yet");
             break;
           }
           if (message.tool === "log_checkin") {
@@ -229,7 +229,7 @@ function SimulatorCall({
             const reason = String(message.arguments.reason ?? "");
             setAlarm((current) => current ?? { kind: "urgent", text: `Coordinator alerted: ${reason}` });
             add({ kind: "event", icon: "alert", label: "Coordinator alerted", text: reason });
-            step("Alerted the coordinator (practice, no text sent)");
+            step("Alerted the coordinator (practice)");
           }
           break;
         case "ended":
@@ -320,7 +320,7 @@ function SimulatorCall({
 
       <div className="notice">
         <Icon name="info" size={18} />
-        <span>{notice ?? loadError ?? "Practice mode. No real phone rings and no student gets a text."}</span>
+        <span>{notice ?? loadError ?? "Practice mode. No real phone rings."}</span>
       </div>
 
       <div className="sim">

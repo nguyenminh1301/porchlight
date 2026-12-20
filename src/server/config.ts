@@ -34,8 +34,6 @@ const configSchema = z.object({
   TWILIO_PHONE_NUMBER: optionalString,
   /** Every outbound call goes to this number, whoever the resident is. */
   DEMO_DIAL_TO: optionalString,
-  /** Every text goes to this number. Without it no real text is sent. */
-  DEMO_SMS_TO: optionalString,
   /** Coordinator password. When set, every dashboard change needs it as a bearer token; reading and the simulator stay open. */
   ADMIN_TOKEN: optionalString,
   /** Detect answering machines and leave a short generic message. Adds a few seconds before the greeting. */
