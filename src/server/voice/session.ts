@@ -177,7 +177,13 @@ export class CallSession {
         this.history.push({ role: "tool", toolCallId: call.id, content: result.result });
       }
       if (endReason) {
-        if (spokenAny) transport.sendText("", true);
+        if (!spokenAny) {
+          // The model ended the call without a word; nobody should be hung up on in silence.
+          lastSpoken = endReason === "callback" ? "Talk to you then. Take care." : "Thank you for the chat. Take care, goodbye.";
+          transport.sendText(lastSpoken, false);
+          this.history.push({ role: "assistant", content: lastSpoken });
+        }
+        transport.sendText("", true);
         this.finish(endReason, lastSpoken);
         return;
       }

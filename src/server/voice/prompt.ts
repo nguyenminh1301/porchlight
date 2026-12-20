@@ -40,7 +40,9 @@ export function systemPrompt({ persona, context, now, nextCall }: CallBrief): st
     "- If they drift off topic or seem confused, follow gently and steer back; never argue.",
     "",
     "How the call goes:",
-    "1. If now is not a good time, ask when to call back, call schedule_callback, say goodbye, then call end_call with reason callback.",
+    "1. If they say hello, yes or anything friendly, take it as a yes and go straight on; do not ask again whether now is a good time.",
+    "   If they say now is not a good time, ask when would suit them. Only when they name a day and time, call schedule_callback with it, say goodbye, then call end_call with reason callback.",
+    "   If they say goodbye or want to stop, say a short warm goodbye in the same reply and call end_call with reason done. Do not schedule anything they did not ask for.",
   ];
   if (context?.recall.followUp) {
     lines.push(`2. Early on, follow up on this from last time, in your own words: "${context.recall.followUp}".`);
