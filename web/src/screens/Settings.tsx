@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getJson, postJson } from "../api";
+import { getJson, postJson, putJson } from "../api";
 import { Care } from "../ui/Care";
 import { Icon } from "../ui/Icon";
 
@@ -51,13 +51,6 @@ const MATCH_LABELS: Array<[keyof Omit<Rules["matching"], "offerTimeoutMinutes">,
   ["continuity", "Has helped this neighbor before"],
   ["load", "Has done fewer jobs lately"],
 ];
-
-async function putJson<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? "That did not save");
-  return data;
-}
 
 function Num({ value, onChange, width = 72, label, step = 1, min, max }: { value: number; onChange: (value: number) => void; width?: number; label: string; step?: number; min?: number; max?: number }) {
   const [text, setText] = useState<string | null>(null);
@@ -175,7 +168,11 @@ export function Settings() {
   const reset = async () => {
     setConfirmReset(false);
     setError(null);
-    load(await postJson<SettingsData>("/api/settings/reset", {}));
+    try {
+      load(await postJson<SettingsData>("/api/settings/reset", {}));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "That did not reset");
+    }
   };
   const moveTopic = (from: number, to: number) => {
     if (to < 0 || to >= rules.checkinSlots.length || from === to) return;

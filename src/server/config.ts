@@ -33,7 +33,7 @@ const configSchema = z.object({
   DEMO_DIAL_TO: optionalString,
   /** Every text goes to this number. Without it no real text is sent. */
   DEMO_SMS_TO: optionalString,
-  /** When set, call-placing endpoints require `Authorization: Bearer <ADMIN_TOKEN>`. */
+  /** Coordinator password. When set, every dashboard change needs it as a bearer token; reading and the simulator stay open. */
   ADMIN_TOKEN: optionalString,
   /** Detect answering machines and leave a short generic message. Adds a few seconds before the greeting. */
   VOICEMAIL_DETECTION: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),

@@ -19,6 +19,8 @@ The demo clock starts at 7:14 PM on a winter Thursday. Porchlight has finished 1
 5. **Call simulator** lets you play any neighbor and talk to Porchlight by typing. It runs the same call engine as a phone call, with no phone and no texts. Try saying you are out of groceries, or "I fell".
 6. **Schedule** and **Settings** show how calls are planned and every rule Porchlight follows.
 
+Looking around needs no account. Saving a change asks for the coordinator password, so the demo stays the same for every visitor.
+
 ## Status
 
 `docs/MASTER_PLAN.md` lists the phases and what "done" means for each.
@@ -58,6 +60,7 @@ Switches worth knowing (all in `.env.example`):
 - `WEATHER_SOURCE=sample` replays the story's cold snap; `open-meteo` uses the real forecast.
 - `AUTO_DIAL=true` lets the scheduler place calls when they fall due. It is off by default because every call rings `DEMO_DIAL_TO` and costs money.
 - Real texts go out only when `DEMO_SMS_TO` is set, and always to that number.
+- `ADMIN_TOKEN` is the coordinator password. When it is set, anyone can look around and use the simulator, but saving a change asks for it.
 
 To let Twilio reach a local server, expose it with a tunnel, for example `cloudflared tunnel --url http://localhost:3000`, and set `PUBLIC_BASE_URL` to the tunnel's address.
 

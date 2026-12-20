@@ -17,6 +17,7 @@ import { registerOverviewRoutes } from "./routes/overview.js";
 import { registerResidentRoutes } from "./routes/residents.js";
 import { registerScheduleRoutes } from "./routes/schedule.js";
 import { registerSettingsRoutes } from "./routes/settings.js";
+import { registerWriteGuard } from "./routes/write-guard.js";
 import { registerVolunteerRoutes } from "./routes/volunteers.js";
 import { Scheduler } from "./scheduler/scheduler.js";
 import { createSmsSender, type SmsSender } from "./sms/sender.js";
@@ -59,7 +60,8 @@ export async function buildApp({
   weather,
   runScheduler = false,
 }: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: { level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL } });
+  // In production the app sits behind Render's proxy, which puts the caller's address in X-Forwarded-For.
+  const app = Fastify({ logger: { level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL }, trustProxy: config.NODE_ENV === "production" ? (_address: string, hop: number) => hop < 1 : false });
   const latency = new LatencyRecorder();
   const live = new LiveRegistry();
   const llm = gateway ?? createGateway(config, app.log);
@@ -81,6 +83,7 @@ export async function buildApp({
   }
 
   await app.register(fastifyWebsocket);
+  registerWriteGuard(app, { config });
 
   app.get("/api/health", async () => ({
     status: "ok",
