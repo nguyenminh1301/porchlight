@@ -8,8 +8,11 @@ export type CallStatus = "scheduled" | "dialing" | "in_progress" | "completed" |
 
 export interface TranscriptLine {
   at: string;
-  speaker: "agent" | "resident" | "tool";
+  speaker: "agent" | "resident" | "tool" | "event";
   text: string;
+  /** Events only: the icon and tone shown in the transcript. */
+  icon?: string;
+  tone?: "red" | "pine";
 }
 
 export function createCall(

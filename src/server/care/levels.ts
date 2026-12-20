@@ -137,13 +137,13 @@ export function assessCare(db: Database, residentId: string, settings: Settings,
 export function refreshCareLevels(db: Database, settings: Settings, now: Date, forecast: Forecast | null): Array<{ residentId: string; from: CareLevel; to: CareLevel }> {
   const residents = db.prepare("SELECT id, care_level FROM residents").all() as Array<{ id: string; care_level: CareLevel }>;
   const update = db.prepare("UPDATE residents SET care_level = ?, care_points = ?, care_reasons = ? WHERE id = ?");
-  const changedAt = db.prepare("UPDATE residents SET care_changed_at = ? WHERE id = ?");
+  const changedAt = db.prepare("UPDATE residents SET care_changed_at = ?, care_previous_level = ? WHERE id = ?");
   const changed: Array<{ residentId: string; from: CareLevel; to: CareLevel }> = [];
   for (const resident of residents) {
     const assessment = assessCare(db, resident.id, settings, now, forecast);
     update.run(assessment.level, assessment.points, JSON.stringify(assessment.factors), resident.id);
     if (assessment.level !== resident.care_level) {
-      changedAt.run(now.toISOString(), resident.id);
+      changedAt.run(now.toISOString(), resident.care_level, resident.id);
       changed.push({ residentId: resident.id, from: resident.care_level, to: assessment.level });
     }
   }

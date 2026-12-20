@@ -1235,6 +1235,67 @@
         "Icy porch steps",
         "Uses a cane outdoors",
         "Lives alone"
+      ],
+      "transcript": [
+        {
+          "time": "19:12",
+          "speaker": "agent",
+          "text": "Good evening, Maggie. It’s Porchlight, calling for the Elm Street Student Club. How are you tonight?"
+        },
+        {
+          "time": "19:12",
+          "speaker": "resident",
+          "text": "Oh, hello dear. I’m all right. A bit chilly."
+        },
+        {
+          "time": "19:13",
+          "speaker": "agent",
+          "text": "On Tuesday you were looking at seed catalogs. Did you pick anything for spring?"
+        },
+        {
+          "time": "19:13",
+          "speaker": "resident",
+          "text": "Sweet peas, like always. But I didn’t go out today. The porch steps iced over this morning."
+        },
+        {
+          "time": "19:13",
+          "speaker": "agent",
+          "text": "I’m sorry to hear that. Did you slip, or are you hurt at all?"
+        },
+        {
+          "time": "19:14",
+          "speaker": "resident",
+          "text": "No, no. I just stayed in. I don’t trust those steps with my cane."
+        },
+        {
+          "time": "19:14",
+          "speaker": "event",
+          "text": "Care level raised to Needs attention: icy steps, uses a cane, lives alone",
+          "icon": "alert",
+          "tone": "red"
+        },
+        {
+          "time": "19:14",
+          "speaker": "agent",
+          "text": "That makes sense. Would you like a student from the club to come by tomorrow and salt and shovel the steps?"
+        },
+        {
+          "time": "19:15",
+          "speaker": "resident",
+          "text": "That would be lovely, if it’s no trouble."
+        },
+        {
+          "time": "19:15",
+          "speaker": "event",
+          "text": "Need logged: Salt and shovel the porch steps",
+          "icon": "list-checks",
+          "tone": "pine"
+        },
+        {
+          "time": "19:15",
+          "speaker": "agent",
+          "text": "Wonderful. I’ll ask a student now and let you know who’s coming."
+        }
       ]
     },
     {

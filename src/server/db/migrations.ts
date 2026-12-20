@@ -166,4 +166,7 @@ export const migrations: string[] = [
   `
   ALTER TABLE residents ADD COLUMN care_changed_at TEXT;
   `,
+  `
+  ALTER TABLE residents ADD COLUMN care_previous_level TEXT;
+  `,
 ];
