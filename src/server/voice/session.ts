@@ -42,7 +42,8 @@ export interface CallSessionOptions {
 
 export type SessionState = "open" | "closing" | "ended";
 
-const MAX_REPLY_TOKENS = 200;
+// Thinking models count their thinking against this limit, so it leaves room beyond the short spoken reply.
+const MAX_REPLY_TOKENS = 1024;
 const MAX_TOOL_ROUNDS = 3;
 
 /** Rough speaking time for a goodbye: about 2.5 words a second, plus a short pause. */
@@ -148,6 +149,11 @@ export class CallSession {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       const outcome = await this.streamReply(signal, startedAt, latencyRecorded);
       if (signal.aborted) return;
+      if (outcome.failed && spokenAny) {
+        // Something was already said this turn, so close the turn rather than apologise over it.
+        transport.sendText("", true);
+        return;
+      }
       if (outcome.failed) {
         const apology = "I'm sorry, I didn't catch that. Could you say it again?";
         transport.sendText(apology, true);
@@ -190,6 +196,7 @@ export class CallSession {
     const toolCalls: ToolCall[] = [];
     let meta: StreamMeta | undefined;
     let recorded = latencyRecorded;
+    let finishReason = "";
     try {
       const stream = gateway.stream(
         "conversation",
@@ -200,6 +207,10 @@ export class CallSession {
         if (signal.aborted) break;
         if (event.type === "tool_call") {
           toolCalls.push(event.call);
+          continue;
+        }
+        if (event.type === "finish") {
+          finishReason = event.reason;
           continue;
         }
         if (!event.text) continue;
@@ -223,8 +234,18 @@ export class CallSession {
         return { reply, spoke: false, failed: true };
       }
     }
+    if (signal.aborted) return { reply, spoke: false, failed: false };
+    logger.info(
+      { provider: meta?.provider, firstEventMs: meta?.firstEventMs, finishReason, chars: reply.content.length, toolCalls: toolCalls.length },
+      "model replied",
+    );
+    if (!reply.content && !toolCalls.length) {
+      // An empty reply would leave the caller waiting in silence, so it counts as a failed turn.
+      logger.warn({ provider: meta?.provider, finishReason }, "model returned an empty reply");
+      return { reply, spoke: false, failed: true };
+    }
     if (toolCalls.length) reply.toolCalls = toolCalls;
-    if (reply.content || toolCalls.length) this.history.push(reply);
+    this.history.push(reply);
     return { reply, spoke: reply.content.length > 0, failed: false };
   }
 

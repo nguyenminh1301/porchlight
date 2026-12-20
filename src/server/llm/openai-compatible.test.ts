@@ -45,6 +45,7 @@ describe("OpenAiCompatibleProvider", () => {
       { type: "text", text: "Good" },
       { type: "text", text: "bye." },
       { type: "tool_call", call: { id: "c1", name: "end_call", arguments: '{"reason":"done"}' } },
+      { type: "finish", reason: "unknown" },
     ]);
   });
 
@@ -73,8 +74,9 @@ describe("OpenAiCompatibleProvider", () => {
       for await (const event of provider.streamChat({ messages: [{ role: "user", content: "Hi" }] })) events.push(event);
       return events;
     };
-    expect(await collect()).toEqual([{ type: "text", text: "Hello" }]);
-    expect(await collect()).toEqual([{ type: "text", text: "Hello" }]);
+    const hello = [{ type: "text", text: "Hello" }, { type: "finish", reason: "unknown" }];
+    expect(await collect()).toEqual(hello);
+    expect(await collect()).toEqual(hello);
     expect(bodies.map((body) => "reasoning_effort" in body)).toEqual([true, false, false]);
   });
 

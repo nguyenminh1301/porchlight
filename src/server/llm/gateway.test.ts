@@ -39,6 +39,13 @@ describe("LlmGateway", () => {
     expect(slow.requests[0]?.signal?.aborted).toBe(true);
   });
 
+  it("gives up on a provider that sends nothing for too long", async () => {
+    const stuck = new FakeProvider("only", [{ events: [text("never")], delayMs: 500 }]);
+    const gateway = new LlmGateway({ conversation: [stuck], summary: [stuck], verification: [stuck] }, 10, silentLogger, undefined, 30);
+    await expect(collect(gateway.stream("conversation", { messages: [] }))).rejects.toThrow(/only sent nothing for 0.03 s/);
+    expect(stuck.requests[0]?.signal?.aborted).toBe(true);
+  });
+
   it("waits for a single provider even past the budget", async () => {
     const gateway = gatewayWith([new FakeProvider("only", [{ events: [text("slow but fine")], delayMs: 60 }])], 10);
     expect(await collect(gateway.stream("conversation", { messages: [] }))).toBe("slow but fine");
