@@ -3,6 +3,7 @@ import { getJson, type ShellData } from "../api";
 import { linkClick } from "../router";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
+import { PasswordDialog } from "./PasswordDialog";
 import type { IconName } from "../ui/icon-paths";
 
 export interface Screen {
@@ -142,6 +143,7 @@ export function AppShell({ active, back, children }: { active: ScreenKey; back?:
           </a>
         </nav>
       </div>
+      <PasswordDialog />
     </div>
   );
 }

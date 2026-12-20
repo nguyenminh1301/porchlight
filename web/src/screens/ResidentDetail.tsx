@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getJson, postJson } from "../api";
+import { getJson, postJson, putJson } from "../api";
 import { mmss, useElapsed, usePoll } from "../hooks/usePoll";
 import { linkClick } from "../router";
 import { Avatar } from "../ui/Avatar";
@@ -157,9 +157,7 @@ export function ResidentDetail({ id }: { id: string }) {
           className="card editor"
           onSubmit={(event) => {
             event.preventDefault();
-            void save(() => fetch(`/api/residents/${data.id}/plan`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ callDays: plan.days, callTime: plan.time }) }).then((response) => {
-              if (!response.ok) throw new Error("not saved");
-            }), () => setPlan(null));
+            void save(() => putJson(`/api/residents/${data.id}/plan`, { callDays: plan.days, callTime: plan.time }), () => setPlan(null));
           }}
         >
           <span className="editor-l">Call plan</span>
