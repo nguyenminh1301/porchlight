@@ -75,7 +75,7 @@ describe("call simulator", () => {
     await call.until((m) => m.type === "ready");
     call.socket.send(JSON.stringify({ type: "say", text: "I fell in the kitchen and I can't get up." }));
     const event = await call.until((m) => m.type === "event" && m.kind === "emergency");
-    expect(event.phrase).toBe("I fell");
+    expect(event).toMatchObject({ phrase: "I fell", source: "words" });
     await call.until((m) => m.type === "ended");
     // Only the post-call summary may reach the model; the conversation never does.
     expect(provider.requests.filter((request) => request.tools?.length)).toHaveLength(0);
@@ -101,9 +101,28 @@ describe("call simulator", () => {
     call.socket.send(JSON.stringify({ type: "say", text: "I'm running low on groceries" }));
     const event = await call.until((m) => m.type === "event" && m.tool === "create_need");
     expect(event.arguments).toMatchObject({ description: "Milk and bread" });
+    const topic = await call.until((m) => m.type === "event" && m.tool === "log_checkin");
+    expect(topic.arguments).toEqual({ slot: "food", value: "asked for help: Milk and bread" });
     const match = await call.until((m) => m.type === "event" && m.kind === "match");
     expect(Array.isArray(match.reasons)).toBe(true);
     call.socket.close();
+  });
+
+  it("plays the 911 script when the model hears an emergency the words missed", async () => {
+    const { base } = await start([
+      { events: [{ type: "tool_call", call: { id: "t1", name: "report_emergency", arguments: '{"what":"a fall"}' } }] },
+    ]);
+    const call = open(`${base}/ws/simulator?residentId=walt`);
+    await call.until((m) => m.type === "ready");
+    call.socket.send(JSON.stringify({ type: "say", text: "I slipped and my hip hurts a lot" }));
+    const event = await call.until((m) => m.type === "event" && m.kind === "emergency");
+    expect(event).toMatchObject({ phrase: "a fall", source: "model" });
+    await call.until((m) => m.type === "ended");
+    const said = call.messages.filter((m) => m.type === "token").map((m) => m.text).join("");
+    expect(said).toMatch(/hang up now and call nine one one yourself/);
+    const alert = db.prepare("SELECT kind, message FROM alerts WHERE resident_id = 'walt' ORDER BY created_at DESC LIMIT 1").get() as { kind: string; message: string };
+    expect(alert.kind).toBe("emergency");
+    expect(alert.message).toMatch(/Described a fall on the call/);
   });
 
   it("refuses an unknown resident and over-long messages", async () => {

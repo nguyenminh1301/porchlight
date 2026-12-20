@@ -33,7 +33,7 @@ type ServerMessage =
   | { type: "token"; text: string; last: boolean }
   | { type: "heard"; text: string }
   | { type: "event"; kind: "tool"; tool: string; arguments: Record<string, unknown>; result: string }
-  | { type: "event"; kind: "emergency"; phrase: string }
+  | { type: "event"; kind: "emergency"; phrase: string; source: "words" | "model" }
   | ({ type: "event"; kind: "match"; needId: string } & NeedMatch)
   | { type: "ended"; reason: string }
   | { type: "error"; message: string };
@@ -134,7 +134,8 @@ function SimulatorCall({
   const [topics, setTopics] = useState<Record<string, string>>({});
   const [needs, setNeeds] = useState<LoggedNeed[]>([]);
   const [steps, setSteps] = useState<Array<{ at: number; text: string }>>([]);
-  const [emergency, setEmergency] = useState<string | null>(null);
+  /** What tripped the safety path, if anything: the word guard, the model, or an urgent alert. */
+  const [alarm, setAlarm] = useState<{ kind: "words" | "model" | "urgent"; text: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -186,8 +187,13 @@ function SimulatorCall({
         case "event":
           if (message.kind === "emergency") {
             setWaiting(false);
-            setEmergency(message.phrase);
-            add({ kind: "event", icon: "alert", label: "Emergency words heard", text: `\u201c${message.phrase}\u201d` });
+            if (message.source === "words") {
+              setAlarm({ kind: "words", text: `Emergency words heard: \u201c${message.phrase}\u201d` });
+              add({ kind: "event", icon: "alert", label: "Emergency words heard", text: `\u201c${message.phrase}\u201d` });
+            } else {
+              setAlarm({ kind: "model", text: `Porchlight heard an emergency: ${message.phrase}` });
+              add({ kind: "event", icon: "alert", label: "Emergency heard", text: message.phrase });
+            }
             step("Played the fixed 911 script and alerted the coordinator");
             break;
           }
@@ -220,7 +226,9 @@ function SimulatorCall({
             add({ kind: "event", icon: "calendar", label: "Callback", text: String(message.arguments.when ?? "") });
             step("Booked a callback");
           } else if (message.tool === "escalate_urgent") {
-            add({ kind: "event", icon: "alert", label: "Coordinator alerted", text: String(message.arguments.reason ?? "") });
+            const reason = String(message.arguments.reason ?? "");
+            setAlarm((current) => current ?? { kind: "urgent", text: `Coordinator alerted: ${reason}` });
+            add({ kind: "event", icon: "alert", label: "Coordinator alerted", text: reason });
             step("Alerted the coordinator (practice, no text sent)");
           }
           break;
@@ -517,10 +525,10 @@ function SimulatorCall({
             <div className="card-head">
               <h3>Behind the scenes</h3>
             </div>
-            {emergency ? (
-              <div className="guard guard--alert">
+            {alarm ? (
+              <div className={`guard ${alarm.kind === "urgent" ? "guard--urgent" : "guard--alert"}`}>
                 <Icon name="alert" size={18} />
-                <span>Emergency words heard: {"\u201c"}{emergency}{"\u201d"}</span>
+                <span>{alarm.text}</span>
               </div>
             ) : (
               <div className="guard">

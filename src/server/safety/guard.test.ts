@@ -17,6 +17,15 @@ describe("EmergencyGuard", () => {
     "I smell gas.",
     "please call an ambulance",
     "I've got chest pain",
+    "I just fell",
+    "I just fall",
+    "i fell down",
+    "I've had a fall",
+    "I had a nasty fall this morning",
+    "I took a tumble on the steps",
+    "I have just fallen over",
+    "I fel in the bathroom",
+    "I hit my head",
   ])("trips on %s", (utterance) => {
     expect(guard.check(utterance)).not.toBeNull();
   });
@@ -32,6 +41,12 @@ describe("EmergencyGuard", () => {
     "The fireplace is lovely",
     "I'm hurting for some company",
     "chest of drawers needs moving",
+    "I just fall asleep in front of the TV",
+    "I had fallen asleep by nine",
+    "I'm afraid I might fall on the ice",
+    "If I fall, my daughter checks on me",
+    "I don't want to fall again",
+    "I nearly fell but caught the rail",
   ])("ignores %s", (utterance) => {
     expect(guard.check(utterance)).toBeNull();
   });
@@ -45,6 +60,11 @@ describe("EmergencyGuard", () => {
   });
 
   it("normalizes apostrophes and contractions", () => {
-    expect(normalizeUtterance("I’ve FALLEN!")).toBe(" i have fallen ");
+    expect(normalizeUtterance("It’s COLD!")).toBe(" it is cold ");
+  });
+
+  it("reads every way of saying a fall as the same phrase", () => {
+    for (const said of ["I’ve FALLEN!", "I just fall", "I've had a fall", "I fel"]) expect(normalizeUtterance(said)).toBe(" i fell ");
+    expect(normalizeUtterance("if I fall")).toBe(" if i fall ");
   });
 });

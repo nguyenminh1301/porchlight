@@ -12,4 +12,13 @@ describe("systemPrompt", () => {
     expect(prompt).toMatch(/If they say goodbye or want to stop, say a short warm goodbye/);
     expect(prompt).toMatch(/Only when they name a day and time, call schedule_callback/);
   });
+
+  it("hands emergencies to the fixed script and never offers to place a call", () => {
+    expect(prompt).toMatch(/call report_emergency at once and say nothing yourself/);
+    expect(prompt).toMatch(/You cannot make phone calls\. Never offer to call 911/);
+  });
+
+  it("logs needs and topics as soon as they come up", () => {
+    expect(prompt).toMatch(/call create_need in that same reply/);
+  });
 });

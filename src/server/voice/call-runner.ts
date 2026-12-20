@@ -12,7 +12,7 @@ import type { SmsSender } from "../sms/sender.js";
 import type { LatencyRecorder } from "./latency.js";
 import type { LiveRegistry } from "./live-registry.js";
 import { welcomeGreeting } from "./prompt.js";
-import { CallSession, type SessionLogger, type SessionTransport } from "./session.js";
+import { CallSession, type EmergencySource, type SessionLogger, type SessionTransport } from "./session.js";
 import { callToolbox, describeNow } from "./toolbox.js";
 
 const DAY_NAMES: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -46,7 +46,7 @@ export interface CallRunnerDeps {
 
 export type ToolEvent =
   | { kind: "tool"; tool: string; arguments: Record<string, unknown>; result: string }
-  | { kind: "emergency"; phrase: string }
+  | { kind: "emergency"; phrase: string; source: EmergencySource }
   | { kind: "match"; needId: string; volunteer: string | null; photoKey: string | null; partner: string | null; reasons: string[] };
 
 export interface RunningCall {
@@ -130,6 +130,9 @@ export function startCall(
         }
         input.onEvent({ kind: "tool", tool: name, arguments: args, result: outcome.result });
       }
+      if (outcome.checkin && input.onEvent) {
+        input.onEvent({ kind: "tool", tool: "log_checkin", arguments: { ...outcome.checkin }, result: `Saved ${outcome.checkin.slot}.` });
+      }
       if (outcome.needId) {
         live?.event(input.callId, `Need logged: ${String(JSON.parse(rawArguments || "{}").description ?? "a request")}`, "list-checks", "pine", now());
         afterNeed(outcome.needId);
@@ -154,12 +157,22 @@ export function startCall(
     toolbox,
     safety: {
       guard: new EmergencyGuard(settings.emergencyPhrases, settings.emergencyExceptions),
-      onEmergency: async (phrase) => {
-        input.onEvent?.({ kind: "emergency", phrase });
-        live?.event(input.callId, `Emergency words heard: \u201c${phrase}\u201d. Porchlight told them to call 911`, "alert", "red", now());
+      onEmergency: async (phrase, utterance, source) => {
+        input.onEvent?.({ kind: "emergency", phrase, source });
+        const heard = source === "words" ? `Emergency words heard: \u201c${phrase}\u201d` : `Porchlight heard an emergency: ${phrase}`;
+        live?.event(input.callId, `${heard}. Porchlight told them to call 911`, "alert", "red", now());
+        const said = utterance.slice(0, 120);
         await escalate(
           { db, sms, logger, now },
-          { residentId: input.residentId, callId: input.callId, kind: "emergency", message: `Said "${phrase}" on the call and was told to call 911.` },
+          {
+            residentId: input.residentId,
+            callId: input.callId,
+            kind: "emergency",
+            message:
+              source === "words"
+                ? `Said "${phrase}" on the call and was told to call 911.`
+                : `Described ${phrase} on the call ("${said}") and was told to call 911.`,
+          },
         );
       },
     },

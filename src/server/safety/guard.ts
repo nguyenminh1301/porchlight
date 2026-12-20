@@ -13,12 +13,30 @@ const CONTRACTIONS: Array<[RegExp, string]> = [
   [/\bdon't\b/g, "do not"],
 ];
 
-/** Lowercase, straight apostrophes, contractions expanded, punctuation turned into spaces. */
+/** Words that can sit between "I" and the verb without changing what happened. */
+const FILLER = "(?: (?:just|really|actually|have|had|kind of|sort of|went and))*";
+/** "I've had a bad fall", "I took a tumble". */
+const HAD_A_FALL = new RegExp(` i${FILLER} (?:had|taken|took) a(?: (?:bad|nasty|little|small|big|terrible|real))? (?:fall|tumble)(?= )`, "g");
+/** "I just fell", "I have fallen", "I just fall", "I fel" (typos and tense slips). */
+const FELL = new RegExp(` i${FILLER} (fell|fall|fallen|falled|fel|felled)(?= )`, "g");
+/** Before a present-tense "fall", these mean it has not happened: "if I fall", "afraid I might fall". */
+const NOT_YET = new Set(["if", "when", "whenever", "case", "might", "may", "could", "would", "will", "to", "dont", "not", "afraid", "scared", "worried", "lest"]);
+
+/** Rewrites the many ways of saying "I fell" as " i fell ", so one phrase in the settings covers them. */
+function canonicalFalls(text: string): string {
+  return text.replace(HAD_A_FALL, " i fell").replace(FELL, (match: string, verb: string, offset: number) => {
+    if (verb !== "fall") return " i fell";
+    const before = text.slice(0, offset).trim().split(" ").pop() ?? "";
+    return NOT_YET.has(before) ? match : " i fell";
+  });
+}
+
+/** Lowercase, straight apostrophes, contractions expanded, punctuation turned into spaces, falls made one phrase. */
 export function normalizeUtterance(text: string): string {
   let value = text.toLowerCase().replace(/[\u2018\u2019\u02bc`]/g, "'");
   value = value.replace(/[^a-z0-9' ]+/g, " ");
   for (const [pattern, replacement] of CONTRACTIONS) value = value.replace(pattern, replacement);
-  return ` ${value.replace(/'/g, "").replace(/\s+/g, " ").trim()} `;
+  return canonicalFalls(` ${value.replace(/'/g, "").replace(/\s+/g, " ").trim()} `);
 }
 
 export interface GuardMatch {
@@ -55,4 +73,7 @@ export class EmergencyGuard {
 
 /** Spoken in full when the guard trips; the model cannot change or interrupt it. */
 export const EMERGENCY_SCRIPT =
-  "This sounds like an emergency. Please hang up now and call nine one one. I am letting the club coordinator know right away.";
+  "This sounds like an emergency. Please hang up now and call nine one one yourself, because I can't make that call for you. I am letting the club coordinator know right away.";
+
+/** Added to the goodbye of any call where the coordinator was alerted, so nobody hangs up without it. */
+export const SAFETY_LINE = "If you are hurt or it gets worse, please hang up and call nine one one. The club coordinator already knows.";

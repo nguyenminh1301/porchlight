@@ -76,7 +76,9 @@
 .moment:not(:disabled):hover, .btn--ghost:not(:disabled):hover { background: var(--subtle); }
 .sim-chip--ended { background: var(--sunk); color: var(--ink-muted); }
 .sim-chip--ended i { background: var(--control-border); }
-.guard--alert { background: var(--care-red-soft); color: var(--care-red); }
+.guard--alert { background: var(--care-red-soft); color: var(--care-red); align-items: flex-start; }
+.guard--urgent { background: var(--care-yellow-soft); color: var(--care-yellow); align-items: flex-start; }
+.guard--urgent svg, .guard--alert svg { flex: none; }
 .need--empty { color: var(--ink-muted); }
 .msgs-end { height: 0; list-style: none; }
 .composer input:disabled { background: var(--subtle); }
