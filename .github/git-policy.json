@@ -1,0 +1,6 @@
+{
+  "types": ["feat", "fix", "refactor", "test", "chore", "docs", "perf", "ci"],
+  "branch_types": ["feat", "fix", "chore"],
+  "scopes": ["server", "voice", "llm", "db", "safety", "matching", "sms", "scheduler", "web", "deps", "common", "ci"],
+  "max_subject_length": 80
+}

@@ -1,0 +1,6 @@
+# Agent workflow
+.env
+.env.*
+!.env.example
+.worktrees/
+graphify-out/
