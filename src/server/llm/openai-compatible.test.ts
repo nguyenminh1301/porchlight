@@ -88,4 +88,39 @@ describe("OpenAiCompatibleProvider", () => {
     };
     await expect(run()).rejects.toThrow(/gemini returned HTTP 400: bad tools/);
   });
+
+  it("sends Gemini's thought signature back with the tool call it came with", async () => {
+    const bodies: Array<{ messages: Array<Record<string, unknown>> }> = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string) as { messages: Array<Record<string, unknown>> });
+      return sseResponse([
+        {
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  { index: 0, id: "c1", function: { name: "end_call", arguments: '{"reason":"done"}' }, extra_content: { google: { thought_signature: "sig-1" } } },
+                ],
+              },
+            },
+          ],
+        },
+        "[DONE]",
+      ]);
+    }) as unknown as typeof fetch;
+    const provider = new OpenAiCompatibleProvider({ name: "gemini", baseUrl: "https://x.test", apiKey: "k", model: "m", fetchImpl });
+    const events: StreamEvent[] = [];
+    for await (const event of provider.streamChat({ messages: [{ role: "user", content: "Bye" }] })) events.push(event);
+    const call = events.find((event) => event.type === "tool_call");
+    expect(call).toMatchObject({ call: { name: "end_call", extra: { google: { thought_signature: "sig-1" } } } });
+
+    const toolCall = call?.type === "tool_call" ? call.call : undefined;
+    for await (const event of provider.streamChat({
+      messages: [
+        { role: "assistant", content: "", toolCalls: [toolCall!] },
+        { role: "tool", toolCallId: "c1", content: "Call ending." },
+      ],
+    })) void event;
+    expect(bodies[1]?.messages[0]).toMatchObject({ tool_calls: [{ id: "c1", extra_content: { google: { thought_signature: "sig-1" } } }] });
+  });
 });

@@ -105,7 +105,8 @@ export function callToolbox(options: {
     },
     {
       name: "schedule_callback",
-      description: "Arrange another call at a time the resident chose.",
+      description:
+        "Arrange another call, only for a day and time the resident said themselves. Never pick a time for them, and never use it because they said goodbye.",
       parameters: {
         type: "object",
         properties: { when: { type: "string", description: "Local time YYYY-MM-DD HH:MM" } },

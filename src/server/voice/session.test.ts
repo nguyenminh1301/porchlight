@@ -88,6 +88,16 @@ describe("CallSession", () => {
     expect(provider.requests[0]?.maxTokens).toBeGreaterThanOrEqual(1024);
   });
 
+  it("says goodbye itself when the model ends the call without a word", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [endCall("done")] }]);
+    const { session, sent, ended } = setup(provider);
+    await session.handlePrompt("Bye");
+    expect(sent.map((item) => item.token).join("")).toMatch(/goodbye/i);
+    expect(sent.at(-1)).toMatchObject({ last: true });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(ended).toEqual(["done"]);
+  });
+
   it("estimates longer goodbyes as taking longer to speak", () => {
     expect(estimateSpeechMs("Bye.")).toBeLessThan(estimateSpeechMs("Thank you so much for the lovely chat, Maggie, talk soon."));
   });

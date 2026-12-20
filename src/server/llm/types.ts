@@ -5,6 +5,11 @@ export interface ToolCall {
   name: string;
   /** Raw JSON text produced by the model. */
   arguments: string;
+  /**
+   * Provider data that has to travel back with the call on the next request.
+   * Gemini puts its thought signature here and refuses a follow-up request without it.
+   */
+  extra?: Record<string, unknown>;
 }
 
 export interface ChatMessage {

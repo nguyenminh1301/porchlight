@@ -17,7 +17,12 @@ interface StreamChunk {
   choices?: Array<{
     delta?: {
       content?: string | null;
-      tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }>;
+      tool_calls?: Array<{
+        index: number;
+        id?: string;
+        function?: { name?: string; arguments?: string };
+        extra_content?: Record<string, unknown>;
+      }>;
     };
     finish_reason?: string | null;
   }>;
@@ -35,6 +40,7 @@ function toWireMessage(message: ChatMessage): Record<string, unknown> {
         id: call.id,
         type: "function",
         function: { name: call.name, arguments: call.arguments },
+        ...(call.extra ? { extra_content: call.extra } : {}),
       })),
     };
   }
@@ -122,6 +128,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         if (part.id) call.id = part.id;
         if (part.function?.name) call.name += part.function.name;
         if (part.function?.arguments) call.arguments += part.function.arguments;
+        if (part.extra_content) call.extra = { ...call.extra, ...part.extra_content };
         pending.set(part.index, call);
       }
     }
