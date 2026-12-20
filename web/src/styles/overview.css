@@ -80,3 +80,4 @@ a.btn, a.icon-btn { text-decoration: none; }
   .match span { overflow: hidden; text-overflow: ellipsis; }
 }
 .next .chip { height: 28px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 400; }
+.live-chip--sample i { background: rgba(255, 255, 255, 0.7); box-shadow: none; }

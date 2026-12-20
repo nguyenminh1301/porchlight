@@ -3,6 +3,7 @@ import { LlmGateway } from "../llm/gateway.js";
 import { endCall, FakeProvider, silentLogger, text } from "../testing/fake-llm.js";
 import { LatencyRecorder } from "./latency.js";
 import { EMERGENCY_SCRIPT, SAFETY_LINE } from "../safety/guard.js";
+import { STILL_HERE_LINE } from "./session.js";
 import type { StreamEvent } from "../llm/types.js";
 import { CallSession, estimateSpeechMs, type SessionTransport } from "./session.js";
 import { endOnlyToolbox, type SessionToolbox } from "./toolbox.js";
@@ -174,7 +175,7 @@ describe("CallSession tools", () => {
 });
 
 describe("CallSession safety", () => {
-  async function safeSession(script: FakeProvider, toolbox?: SessionToolbox) {
+  async function safeSession(script: FakeProvider, toolbox?: SessionToolbox, timing: { emergencyReminderMs?: number; emergencyMaxMs?: number } = {}) {
     const { EmergencyGuard } = await import("../safety/guard.js");
     const { defaultSettings } = await import("../db/settings.js");
     const sent: Array<{ token: string; last: boolean; options?: unknown }> = [];
@@ -190,6 +191,8 @@ describe("CallSession safety", () => {
       latency: new LatencyRecorder(),
       logger: silentLogger,
       goodbyeDelayMs: () => 0,
+      emergencyReminderMs: timing.emergencyReminderMs ?? 60_000,
+      emergencyMaxMs: timing.emergencyMaxMs,
       toolbox,
       safety: {
         guard: new EmergencyGuard(defaultSettings.emergencyPhrases, defaultSettings.emergencyExceptions),
@@ -201,16 +204,54 @@ describe("CallSession safety", () => {
     return { session, sent, ended, emergencies };
   }
 
-  it("plays the fixed script, alerts and ends the call without asking the model", async () => {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("plays the fixed script and alerts without asking the model, then stays on the line", async () => {
     const provider = new FakeProvider("gemini", [{ events: [text("should never be said")] }]);
     const { session, sent, ended, emergencies } = await safeSession(provider);
     await session.handlePrompt("I fell in the kitchen and I can't get up");
     expect(provider.requests).toHaveLength(0);
     expect(sent).toEqual([{ token: expect.stringContaining("nine one one"), last: true, options: { interruptible: false, preemptible: true } }]);
     expect(emergencies).toEqual([["I fell", "words"]]);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(ended).toEqual(["emergency"]);
-    expect(session.reason).toBe("emergency");
+    await wait(20);
+    expect(ended).toEqual([]);
+    expect(session.status).toBe("open");
+    await session.close();
+  });
+
+  it("repeats what to do when the line goes quiet after an emergency, and never hangs up on the silence", async () => {
+    const { session, sent, ended } = await safeSession(new FakeProvider("gemini", []), undefined, { emergencyReminderMs: 10 });
+    await session.handlePrompt("I fell");
+    await wait(60);
+    const reminders = sent.filter((item) => item.token === STILL_HERE_LINE);
+    expect(reminders.length).toBeGreaterThanOrEqual(2);
+    expect(ended).toEqual([]);
+    await session.close();
+  });
+
+  it("ends a silent emergency line only after the longest wait, with the safety line", async () => {
+    const { session, sent, ended } = await safeSession(new FakeProvider("gemini", []), undefined, { emergencyReminderMs: 5, emergencyMaxMs: 30 });
+    await session.handlePrompt("I fell");
+    await wait(120);
+    expect(sent.at(-1)?.token).toBe(SAFETY_LINE);
+    expect(ended).toEqual(["emergency_silence"]);
+  });
+
+  it("keeps talking after an emergency and ends on their goodbye with the safety line", async () => {
+    const provider = new FakeProvider("gemini", [
+      { events: [text("I'm here. Are you hurt?")] },
+      { events: [text("Take care, Maggie."), endCall("done")] },
+    ]);
+    const { session, sent, ended, emergencies } = await safeSession(provider);
+    await session.handlePrompt("I just fell");
+    await session.handlePrompt("My knee hurts");
+    expect(provider.requests[0]?.messages[0]?.content).toMatch(/An emergency is open on this call/);
+    await session.handlePrompt("I fell again, I can't get up");
+    expect(emergencies).toHaveLength(1);
+    await session.handlePrompt("Okay, bye");
+    expect(sent.map((item) => item.token).join("")).toMatch(/Take care, Maggie\. If you are hurt or it gets worse/);
+    await wait(5);
+    expect(ended).toEqual(["done"]);
   });
 
   it("catches a fall said in other words", async () => {
@@ -219,6 +260,7 @@ describe("CallSession safety", () => {
     await session.handlePrompt("I just fall");
     expect(provider.requests).toHaveLength(0);
     expect(emergencies).toEqual([["I fell", "words"]]);
+    await session.close();
   });
 
   it("plays the same fixed script when the model reports an emergency the words missed", async () => {
@@ -229,7 +271,8 @@ describe("CallSession safety", () => {
     expect(sent.at(-1)).toEqual({ token: EMERGENCY_SCRIPT, last: true, options: { interruptible: false, preemptible: true } });
     expect(EMERGENCY_SCRIPT).toMatch(/can't make that call for you/);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(ended).toEqual(["emergency"]);
+    expect(ended).toEqual([]);
+    await session.close();
   });
 
   it("adds the safety line to the goodbye after the coordinator was alerted", async () => {

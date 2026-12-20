@@ -4,6 +4,7 @@ import { json, type Database } from "../db/database.js";
 import { readSettings } from "../db/settings.js";
 import { clockLabel, hhmmLabel, longDayLabel, relativeCallLabel } from "../db/time.js";
 import type { LiveRegistry } from "../voice/live-registry.js";
+import { currentPhoneCall } from "../calls/current.js";
 import { displayName } from "./overview.js";
 
 const SLOT_LABEL: Record<string, string> = { warmth: "Warmth", food: "Food", errands: "Errands", social: "Talking with people", mood: "Mood" };
@@ -13,14 +14,16 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export async function registerLiveRoutes(app: FastifyInstance, { db, now, live }: { db: Database; now: () => Date; live: LiveRegistry }): Promise<void> {
   app.get("/api/live", async () => {
     const at = now();
-    const call = db
-      .prepare(
-        `SELECT c.id, c.resident_id, c.started_at, c.transcript, r.name, r.preferred_name, r.area_label, r.age, r.lives_alone, r.living_with, r.photo_key,
-                r.care_level, r.care_previous_level, r.care_changed_at, r.emergency_contact_name, cl.timezone
-         FROM calls c JOIN residents r ON r.id = c.resident_id JOIN clubs cl ON cl.id = r.club_id
-         WHERE c.status = 'in_progress' AND c.channel = 'phone' ORDER BY c.started_at DESC LIMIT 1`,
-      )
-      .get() as
+    const current = currentPhoneCall(db, (id) => live.get(id) !== undefined);
+    const call = (current
+      ? db
+          .prepare(
+            `SELECT c.id, c.resident_id, c.started_at, c.transcript, r.name, r.preferred_name, r.area_label, r.age, r.lives_alone, r.living_with, r.photo_key,
+                    r.care_level, r.care_previous_level, r.care_changed_at, r.emergency_contact_name, cl.timezone
+             FROM calls c JOIN residents r ON r.id = c.resident_id JOIN clubs cl ON cl.id = r.club_id WHERE c.id = ?`,
+          )
+          .get(current.id)
+      : undefined) as
       | {
           id: string;
           resident_id: string;
@@ -107,6 +110,8 @@ export async function registerLiveRoutes(app: FastifyInstance, { db, now, live }
       call: {
         id: call.id,
         startedAt: call.started_at,
+        sample: current!.sample,
+        frozenSeconds: current!.frozenSeconds,
         startedLabel: clockLabel(call.started_at, zone),
         dayLabel: longDayLabel(call.started_at, zone),
         resident: {

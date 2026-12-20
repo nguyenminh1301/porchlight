@@ -41,7 +41,19 @@ export interface CallSessionOptions {
   now?: () => number;
   /** Delay before ending, so a spoken goodbye is not cut off. Receives the goodbye text. */
   goodbyeDelayMs?: (text: string) => number;
+  /** After an emergency, how long a silence lasts before Porchlight repeats what to do. */
+  emergencyReminderMs?: number;
+  /** After an emergency, the longest Porchlight stays on a silent line before a last safety line. */
+  emergencyMaxMs?: number;
 }
+
+/** Said when the line goes quiet after an emergency, so the resident is never left with nothing. */
+export const STILL_HERE_LINE =
+  "I'm still here with you. If you can, please hang up and call nine one one now. The club coordinator knows and will be in touch.";
+
+/** Added to the prompt once an emergency is open, for anything the resident says after the 911 script. */
+const EMERGENCY_MODE_NOTE =
+  "\n\nAn emergency is open on this call: the resident was told to hang up and call 911, and the coordinator was alerted. Stay with them. Answer in one short, calm sentence, ask whether they are hurt and can reach a phone, and keep encouraging them to call 911 themselves. Never offer to call anyone. If they say goodbye, say a short goodbye and call end_call with reason done.";
 
 export type SessionState = "open" | "closing" | "ended";
 
@@ -67,6 +79,9 @@ export class CallSession {
   private residentTurns = 0;
   private endReason: string | null = null;
   private alerted = false;
+  private emergencyOpen = false;
+  private emergencyStartedAt = 0;
+  private reminder: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly options: CallSessionOptions) {
     this.now = options.now ?? (() => performance.now());
@@ -91,6 +106,7 @@ export class CallSession {
     if (this.state !== "open") return;
     const spoken = text.trim();
     if (!spoken) return;
+    this.clearReminder();
     await this.cancelTurn();
     const emergency = this.options.safety?.guard.check(spoken);
     if (emergency) {
@@ -108,20 +124,66 @@ export class CallSession {
     const done = this.runTurn(controller.signal, this.now());
     this.currentTurn = { controller, done };
     await done;
+    if (this.currentTurn?.done === done) this.currentTurn = undefined;
+    if (this.emergencyOpen && this.state === "open") this.scheduleReminder(this.lastAgentText());
   }
 
-  /** Plays the fixed 911 script, which the model cannot change, then alerts the coordinator and ends the call. */
+  /**
+   * Plays the fixed 911 script, which the model cannot change, and alerts the coordinator once.
+   * Porchlight then stays on the line: it never hangs up on someone who just reported an emergency.
+   * The call ends only when they say goodbye or hang up, or after a long silence with a last safety line.
+   */
   private async raiseEmergency(phrase: string, utterance: string, source: EmergencySource): Promise<void> {
     const { transport, logger, safety } = this.options;
     this.history.push({ role: "assistant", content: EMERGENCY_SCRIPT });
     transport.sendText(EMERGENCY_SCRIPT, true, { interruptible: false, preemptible: true });
     logger.warn({ phrase, source }, source === "words" ? "emergency phrase heard" : "model reported an emergency");
-    this.finish("emergency", EMERGENCY_SCRIPT);
+    const first = !this.emergencyOpen;
+    this.alerted = true;
+    if (first) {
+      this.emergencyOpen = true;
+      this.emergencyStartedAt = this.now();
+      if (this.history[0]) this.history[0].content += EMERGENCY_MODE_NOTE;
+    }
+    this.scheduleReminder(EMERGENCY_SCRIPT);
+    if (!first) return;
     try {
       await safety?.onEmergency(phrase, utterance, source);
     } catch (error) {
       logger.error({ error: String(error) }, "emergency escalation failed");
     }
+  }
+
+  private lastAgentText(): string {
+    return [...this.history].reverse().find((message) => message.role === "assistant" && message.content)?.content ?? "";
+  }
+
+  /** Repeats what to do if the line stays quiet after an emergency. */
+  private scheduleReminder(justSaid: string): void {
+    this.clearReminder();
+    if (this.state !== "open") return;
+    const wait = (this.options.goodbyeDelayMs ?? estimateSpeechMs)(justSaid) + (this.options.emergencyReminderMs ?? 20_000);
+    this.reminder = setTimeout(() => {
+      this.reminder = undefined;
+      if (this.state !== "open" || this.currentTurn) return;
+      const { transport, logger } = this.options;
+      if (this.now() - this.emergencyStartedAt >= (this.options.emergencyMaxMs ?? 20 * 60_000)) {
+        logger.warn({}, "emergency line silent for too long; ending with the safety line");
+        transport.sendText(SAFETY_LINE, true, { interruptible: false });
+        this.history.push({ role: "assistant", content: SAFETY_LINE });
+        this.finish("emergency_silence", SAFETY_LINE);
+        return;
+      }
+      logger.info({}, "emergency line quiet; repeating what to do");
+      transport.sendText(STILL_HERE_LINE, true, { interruptible: false });
+      this.history.push({ role: "assistant", content: STILL_HERE_LINE });
+      this.scheduleReminder(STILL_HERE_LINE);
+    }, wait);
+  }
+
+  private clearReminder(): void {
+    if (this.reminder) clearTimeout(this.reminder);
+    this.reminder = undefined;
   }
 
   /** The resident spoke over the agent; keep only what they actually heard. */
@@ -136,6 +198,7 @@ export class CallSession {
 
   /** The transport closed (hang-up or socket drop). */
   async close(): Promise<void> {
+    this.clearReminder();
     await this.cancelTurn();
     this.state = "ended";
   }
@@ -282,6 +345,7 @@ export class CallSession {
 
   private finish(reason: string, goodbye: string): void {
     if (this.state !== "open") return;
+    this.clearReminder();
     this.state = "closing";
     this.endReason = reason;
     const delay = (this.options.goodbyeDelayMs ?? estimateSpeechMs)(goodbye);

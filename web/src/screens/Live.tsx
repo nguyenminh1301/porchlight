@@ -20,6 +20,9 @@ interface LiveData {
   call: {
     id: string;
     startedAt: string;
+    /** A call from the demo data, not one Porchlight is on right now. */
+    sample: boolean;
+    frozenSeconds: number | null;
     startedLabel: string;
     dayLabel: string;
     resident: { id: string; name: string; preferredName: string; photoKey: string | null; line: string };
@@ -103,10 +106,13 @@ export function Live() {
             </span>
           </div>
           <h1>Live call</h1>
+          {call.sample ? (
+            <p className="head-sub">This is a sample call from the demo data. A real call shows here while Porchlight is on it.</p>
+          ) : null}
         </div>
       </div>
 
-      <section className="callbar">
+      <section className={`callbar${call.sample ? " callbar--sample" : ""}`}>
         <div className="cb-who">
           <Avatar photoKey={call.resident.photoKey} name={call.resident.name} size={64} />
           <div>
@@ -122,11 +128,11 @@ export function Live() {
           ))}
         </div>
         <div className="cb-time">
-          <span className="live-chip live-chip--light">
+          <span className={`live-chip live-chip--light${call.sample ? " live-chip--sample" : ""}`}>
             <i />
-            Live
+            {call.sample ? "Sample" : "Live"}
           </span>
-          <span className="cb-clock num">{mmss(elapsed)}</span>
+          <span className="cb-clock num">{mmss(call.sample ? (call.frozenSeconds ?? 0) : elapsed)}</span>
         </div>
       </section>
 

@@ -31,6 +31,8 @@ describe("GET /api/live", () => {
     const { app } = await setup(new Date("2026-12-18T00:14:30Z"));
     const early = (await app.inject({ url: "/api/live" })).json();
     expect(early.call.transcript).toHaveLength(8);
+    expect(early.call).toMatchObject({ sample: true, frozenSeconds: expect.any(Number) });
+    expect(early.call.frozenSeconds).toBeLessThan(10 * 60);
     expect(early.call.transcript[6]).toMatchObject({ speaker: "event", tone: "red" });
     expect(early.call.careChange).toEqual({ from: "green", to: "red" });
     expect(early.call.helper).toMatchObject({ name: "Theo Mensah", line: "0.3 mi away \u00b7 free until 10 PM", accepted: false });
@@ -64,5 +66,25 @@ describe("LiveRegistry", () => {
     });
     live.end("c1");
     expect(live.get("c1")).toBeUndefined();
+  });
+});
+
+describe("currentPhoneCall", () => {
+  it("marks the demo call as a sample with its clock stopped, and puts a real call first", async () => {
+    const { currentPhoneCall } = await import("../calls/current.js");
+    const { createCall, markCallStarted } = await import("../calls/repository.js");
+    const db = seededDb(new Date("2026-12-18T00:14:00Z"));
+    const sample = currentPhoneCall(db, () => false);
+    expect(sample).toMatchObject({ residentId: "maggie", sample: true });
+    expect(sample!.frozenSeconds).toBeGreaterThan(60);
+    const real = createCall(db, { residentId: "walt", channel: "phone", trigger: "manual", status: "in_progress" });
+    markCallStarted(db, real, "CA1", new Date("2026-12-17T00:00:00Z"));
+    expect(currentPhoneCall(db, (id) => id === real)).toEqual({
+      id: real,
+      residentId: "walt",
+      startedAt: "2026-12-17T00:00:00.000Z",
+      sample: false,
+      frozenSeconds: null,
+    });
   });
 });

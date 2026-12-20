@@ -105,7 +105,7 @@ export async function buildApp({
     config.TWILIO_ACCOUNT_SID && config.TWILIO_AUTH_TOKEN && config.TWILIO_PHONE_NUMBER && config.DEMO_DIAL_TO && config.PUBLIC_BASE_URL,
   );
   await registerDashboardRoutes(app, { db, phoneReady });
-  await registerOverviewRoutes(app, { db, now });
+  await registerOverviewRoutes(app, { db, now, isRunning: (id) => live.get(id) !== undefined });
   await registerNeedRoutes(app, { db, now, sms: texts });
   await registerResidentRoutes(app, { db, now });
   await registerLiveRoutes(app, { db, now, live });

@@ -20,7 +20,7 @@ interface OverviewData {
   greeting: string;
   weather: { nowLabel: string; lowLabel: string } | null;
   coldSnap: { lowLabel: string; extraCalls: number } | null;
-  live: { callId: string; resident: Person; startedAt: string; line: string } | null;
+  live: { callId: string; resident: Person; startedAt: string; line: string; sample: boolean; frozenSeconds: number | null } | null;
   stats: { callsFinished: number; callsTonight: number; needsWaiting: number; onShift: number; checkSoon: number };
   needs: Array<{
     id: string;
@@ -76,9 +76,9 @@ export function Overview() {
   };
 
   const liveChip = data.live ? (
-    <span className="live-chip">
+    <span className={`live-chip${data.live.sample ? " live-chip--sample" : ""}`}>
       <i />
-      Live now · {mmss(elapsed)}
+      {data.live.sample ? `Sample call \u00b7 ${mmss(data.live.frozenSeconds ?? 0)}` : `Live now \u00b7 ${mmss(elapsed)}`}
     </span>
   ) : null;
 

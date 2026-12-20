@@ -30,6 +30,9 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- After an emergency, Porchlight stays on the line instead of hanging up 10 seconds after the 911 script. If the line goes quiet it repeats what to do, it keeps talking calmly if the resident speaks, and the call ends when they say goodbye or hang up. The only exception is 20 minutes of silence, which ends the call with the safety line. The coordinator is alerted once, however many times the emergency is heard.
+- The post-call summary no longer fails when the model sends a list as an object or a single line.
+- The demo data's call in progress is marked as a sample on Overview and Live call, with its clock stopped; a real call Porchlight is on is shown first.
 - The emergency guard now hears a fall said in other words ("I just fell", "I just fall", "I fell down", "I've had a fall", "I fel"), while "I fell asleep" or "if I fall" still pass through. When the model hears an emergency the words missed, it hands over to the same fixed 911 script, and the simulator shows which of the two caught it.
 - The 911 script now says Porchlight cannot make that call for them, and the agent is told never to offer to call anyone.
 - After the coordinator has been alerted, every goodbye ends with what to do if the resident is hurt or it gets worse.

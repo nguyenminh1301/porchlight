@@ -3,7 +3,7 @@ import { createCall, markCallFinished } from "../calls/repository.js";
 import { LlmGateway } from "../llm/gateway.js";
 import { FakeProvider, silentLogger, text } from "../testing/fake-llm.js";
 import { seededDb } from "../testing/seeded-db.js";
-import { runPostCall } from "./pipeline.js";
+import { runPostCall, summarySchema } from "./pipeline.js";
 
 function finishedCall() {
   const db = seededDb();
@@ -71,5 +71,18 @@ describe("post-call pipeline", () => {
     const callId = createCall(db, { residentId: "lan", channel: "phone", trigger: "manual", status: "in_progress" });
     markCallFinished(db, callId, { status: "no_answer", endReason: null, transcript: [{ at: "x", speaker: "agent", text: "Hello?" }] });
     expect(await runPostCall(db, gatewayWith(), callId)).toBeNull();
+  });
+
+  it("accepts lists sent as an object or a single line, as the model sometimes does", () => {
+    const parsed = summarySchema.parse({
+      summary: "Walt said he fell.",
+      facts: { hobby: "watches hockey", family: "daughter in Ottawa" },
+      risks: "fell at home",
+      follow_ups: null,
+    });
+    expect(parsed.facts).toEqual(["hobby: watches hockey", "family: daughter in Ottawa"]);
+    expect(parsed.risks).toEqual(["fell at home"]);
+    expect(parsed.follow_ups).toEqual([]);
+    expect(parsed.needs_mentioned).toEqual([]);
   });
 });
