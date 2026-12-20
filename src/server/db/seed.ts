@@ -97,7 +97,7 @@ export function loadSampleData(db: Database, sample: SampleData, { now = new Dat
     const insertNeed = db.prepare(`INSERT INTO needs (id, resident_id, call_id, type, description, urgency, window_start, window_end, status,
       needs_pair, match_note, created_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertAssignment = db.prepare(`INSERT INTO assignments (id, need_id, volunteer_id, partner_id, status, reasons, offered_at,
-      responded_at, completed_at, hours, partner_hours, times_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`);
+      responded_at, completed_at, hours, partner_hours, times_out, hours_approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`);
     for (const need of sample.needs) {
       if (!residentsById.has(need.resident)) throw new Error(`Need ${need.id} names unknown resident ${need.resident}`);
       const completed = need.assignment?.completedAt ? at(need.assignment.completedAt.day, need.assignment.completedAt.time) : null;
@@ -113,6 +113,8 @@ export function loadSampleData(db: Database, sample: SampleData, { now = new Dat
           `a-${need.id}`, need.id, a.volunteer, a.partner ?? null, a.status, JSON.stringify(a.reasons),
           at(a.offeredAt.day, a.offeredAt.time), a.respondedAt ? at(a.respondedAt.day, a.respondedAt.time) : null,
           completed, a.hours ?? null, a.partnerHours ?? null,
+          // The last few days' hours still wait for the coordinator, as on the Volunteers design.
+          completed && a.completedAt && a.completedAt.day < -3 ? completed : null,
         );
       }
     }

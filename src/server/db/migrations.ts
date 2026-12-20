@@ -169,4 +169,8 @@ export const migrations: string[] = [
   `
   ALTER TABLE residents ADD COLUMN care_previous_level TEXT;
   `,
+  `
+  -- Reported service hours count once the coordinator approves them.
+  ALTER TABLE assignments ADD COLUMN hours_approved_at TEXT;
+  `,
 ];
