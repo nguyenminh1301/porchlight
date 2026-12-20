@@ -97,7 +97,7 @@ export async function buildApp({
   await registerRelayRoute(app, { config, db, gateway: llm, latency, sms: texts, now, live });
   await registerDashboardRoutes(app, { db });
   await registerOverviewRoutes(app, { db, now });
-  await registerNeedRoutes(app, { db, now });
+  await registerNeedRoutes(app, { db, now, sms: texts });
   await registerResidentRoutes(app, { db, now });
   await registerLiveRoutes(app, { db, now, live });
   await registerSimulatorRoutes(app, { config, db, gateway: llm, latency, now });
