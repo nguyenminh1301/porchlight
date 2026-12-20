@@ -21,8 +21,9 @@ const configSchema = z.object({
   /** Longest silence from the model before a turn is given up and the caller hears an apology. */
   LLM_REPLY_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
   GEMINI_API_KEY: optionalString,
-  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
-  GEMINI_REASONING_EFFORT: z.enum(["default", "minimal", "low", "medium", "high"]).default("low"),
+  // Flash-Lite answers fastest and thinks only when asked, which suits a live call.
+  GEMINI_MODEL: z.string().default("gemini-flash-lite-latest"),
+  GEMINI_REASONING_EFFORT: z.enum(["default", "minimal", "low", "medium", "high"]).default("default"),
   GEMINI_BASE_URL: z.url().default("https://generativelanguage.googleapis.com/v1beta/openai"),
   DEEPSEEK_API_KEY: optionalString,
   DEEPSEEK_MODEL: z.string().default("deepseek-chat"),
