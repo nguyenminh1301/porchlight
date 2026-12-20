@@ -68,3 +68,26 @@ export function addDays(date: { year: number; month: number; day: number }, days
   const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + days));
   return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() };
 }
+
+/** "7:30 PM" for an instant in the zone; drops ":00" when `short` is set ("8 PM"). */
+export function clockLabel(instant: Date | string, timeZone: string, short = false): string {
+  const parts = localParts(typeof instant === "string" ? new Date(instant) : instant, timeZone);
+  return hhmmLabel(`${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`, short);
+}
+
+/** "22:00" -> "10:00 PM", or "10 PM" when `short` is set. */
+export function hhmmLabel(time: string, short = false): string {
+  const [hour, minute] = time.split(":").map(Number) as [number, number];
+  const mm = short && minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`;
+  return `${((hour + 11) % 12) + 1}${mm} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** Start and end (UTC instants) of the local day that contains `instant`. */
+export function localDayBounds(instant: Date, timeZone: string, offsetDays = 0): { start: Date; end: Date } {
+  const day = localDate(instant, timeZone, offsetDays);
+  const next = addDays(day, 1);
+  return {
+    start: zonedToUtc(day.year, day.month, day.day, "00:00", timeZone),
+    end: zonedToUtc(next.year, next.month, next.day, "00:00", timeZone),
+  };
+}

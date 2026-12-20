@@ -1275,7 +1275,7 @@
       "status": "completed",
       "trigger": "scheduled",
       "mood": "good",
-      "summary": "Plans to watch the hockey game on Saturday (Day +2). Daughter Karen visits on Sundays.",
+      "summary": "Plans to watch the hockey game on Saturday. Daughter Karen visits on Sundays.",
       "followUps": [
         "Ask about the Saturday hockey game"
       ],

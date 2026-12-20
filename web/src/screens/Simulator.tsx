@@ -91,7 +91,7 @@ function timeOfDay(iso: string): string {
 
 export function Simulator() {
   const [residents, setResidents] = useState<ResidentCard[]>([]);
-  const [residentId, setResidentId] = useState("walt");
+  const [residentId, setResidentId] = useState(() => new URLSearchParams(window.location.search).get("resident") ?? "walt");
   const [run, setRun] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
