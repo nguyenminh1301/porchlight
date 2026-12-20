@@ -6,9 +6,22 @@ Porchlight is not an emergency service and gives no medical advice. It runs on f
 
 Built for Cosmo Hacks 2026 (College/University division).
 
+## Try it
+
+Open the live demo at https://porchlight-py9g.onrender.com (the free host can take about a minute to wake up).
+
+The demo clock starts at 7:14 PM on a winter Thursday. Porchlight has finished 18 of tonight's 24 calls and is on the phone with Maggie, whose porch steps iced over.
+
+1. **Overview** shows who needs attention tonight and the call in progress.
+2. **Live call** shows Maggie's transcript and the need Porchlight logged from it.
+3. **Needs queue** shows that need offered to Theo, the closest student who can shovel snow.
+4. **Residents** shows each neighbor's care level and the reasons behind it.
+5. **Call simulator** lets you play any neighbor and talk to Porchlight by typing. It runs the same call engine as a phone call, with no phone and no texts. Try saying you are out of groceries, or "I fell".
+6. **Schedule** and **Settings** show how calls are planned and every rule Porchlight follows.
+
 ## Status
 
-Work in progress. `docs/MASTER_PLAN.md` lists the phases and what "done" means for each.
+`docs/MASTER_PLAN.md` lists the phases and what "done" means for each.
 
 | Area | State |
 |---|---|
@@ -62,9 +75,17 @@ One Node.js process (TypeScript) holds everything:
 
 ## How AI was used
 
-The product uses language models at runtime: Gemini for conversation, summaries and checks in the `dev` profile, and DeepSeek for conversation and verification in the `showcase` profile. Emergency detection, care levels and volunteer matching are plain rules, not model output.
+**In the product.** Language models do three jobs:
 
-AI coding assistants helped write parts of this repository. This section is completed in detail before submission.
+- hold the conversation on a call, with tool calls to record check-in answers, log a need or schedule a callback;
+- write a short summary after each call;
+- check that summary against the transcript, so a detail the neighbor never said is dropped before it becomes memory.
+
+The `dev` profile uses Gemini for all three. The `showcase` profile uses DeepSeek for the conversation and the check, and Gemini for the summary. Each step falls back to the other provider if the first one fails or is slow.
+
+Some things are deliberately not left to a model. The emergency guard is a fixed list of whole phrases checked before the model sees a sentence, and it plays a fixed script. Care levels are a points table, and volunteer matching is a scored rule set. The agent always says it is an AI assistant.
+
+**In building it.** I worked with an AI coding assistant (Claude Code) throughout the hackathon. I set the idea, the plan, the design system and the rules for the repository. The assistant wrote most of the code and tests under that direction, and I reviewed each change before it was merged. The screen designs were also drafted with AI help from my own brief and then revised. All sample data is fictional.
 
 ## License
 
