@@ -3,6 +3,9 @@ import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.js";
+import type { Database } from "./db/database.js";
+import { loadSampleData, readSampleFile } from "./db/seed.js";
+import { hasAdminToken } from "./routes/admin.js";
 import { createGateway, type LlmGateway } from "./llm/gateway.js";
 import { registerCallRoutes } from "./routes/calls.js";
 import type { createOutboundCall } from "./twilio/calls.js";
@@ -16,9 +19,12 @@ export interface AppOptions {
   startedAt?: Date;
   gateway?: LlmGateway;
   placeCall?: typeof createOutboundCall;
+  db: Database;
+  /** Path of seed/sample.json, used by the demo reset endpoint. */
+  samplePath?: string;
 }
 
-export async function buildApp({ config, webRoot, startedAt = new Date(), gateway, placeCall }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, webRoot, startedAt = new Date(), gateway, placeCall, db, samplePath }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL } });
   const latency = new LatencyRecorder();
   const llm = gateway ?? createGateway(config, app.log);
@@ -31,6 +37,12 @@ export async function buildApp({ config, webRoot, startedAt = new Date(), gatewa
     llmProfile: config.LLM_PROFILE,
     uptimeSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
   }));
+
+  app.post("/api/demo/reset", async (request, reply) => {
+    if (!hasAdminToken(config, request)) return reply.code(401).send({ error: "Admin token required" });
+    if (!samplePath) return reply.code(503).send({ error: "Sample data is not available" });
+    return loadSampleData(db, readSampleFile(samplePath));
+  });
 
   await registerRelayRoute(app, { config, gateway: llm, latency });
   await registerCallRoutes(app, { config, latency, placeCall });

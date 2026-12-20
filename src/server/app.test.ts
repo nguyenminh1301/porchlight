@@ -1,3 +1,4 @@
+import { openDatabase } from "./db/database.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ function makeWebRoot(): string {
 
 describe("health endpoint", () => {
   it("answers ok with the active LLM profile", async () => {
-    app = await buildApp({ config });
+    app = await buildApp({ db: openDatabase(":memory:"), config });
     const response = await app.inject({ method: "GET", url: "/api/health" });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ status: "ok", service: "porchlight", llmProfile: "dev" });
@@ -31,22 +32,34 @@ describe("health endpoint", () => {
 
 describe("dashboard serving", () => {
   it("serves the app shell for client routes", async () => {
-    app = await buildApp({ config, webRoot: makeWebRoot() });
+    app = await buildApp({ db: openDatabase(":memory:"), config, webRoot: makeWebRoot() });
     const response = await app.inject({ method: "GET", url: "/residents/maggie" });
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain("<title>Porchlight</title>");
   });
 
   it("returns JSON 404 for unknown API paths", async () => {
-    app = await buildApp({ config, webRoot: makeWebRoot() });
+    app = await buildApp({ db: openDatabase(":memory:"), config, webRoot: makeWebRoot() });
     const response = await app.inject({ method: "GET", url: "/api/nope" });
     expect(response.statusCode).toBe(404);
     expect(response.json()).toEqual({ error: "Not found" });
   });
 
   it("serves only the API when the dashboard is not built", async () => {
-    app = await buildApp({ config, webRoot: "/does/not/exist" });
+    app = await buildApp({ db: openDatabase(":memory:"), config, webRoot: "/does/not/exist" });
     const response = await app.inject({ method: "GET", url: "/" });
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe("demo reset", () => {
+  it("reloads the sample data", async () => {
+    const samplePath = new URL("../../seed/sample.json", import.meta.url).pathname;
+    const db = openDatabase(":memory:");
+    app = await buildApp({ config, db, samplePath });
+    const response = await app.inject({ method: "POST", url: "/api/demo/reset" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toHaveProperty("dayZero");
+    expect((db.prepare("SELECT count(*) n FROM residents").get() as { n: number }).n).toBe(24);
   });
 });

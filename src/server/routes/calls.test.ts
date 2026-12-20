@@ -1,3 +1,4 @@
+import { openDatabase } from "../db/database.js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
@@ -26,7 +27,7 @@ afterEach(async () => {
 });
 
 async function appWith(env: Record<string, string>, placed: OutboundCallRequest[] = []) {
-  app = await buildApp({
+  app = await buildApp({ db: openDatabase(":memory:"),
     config: loadConfig(env),
     gateway,
     placeCall: async (request) => {
