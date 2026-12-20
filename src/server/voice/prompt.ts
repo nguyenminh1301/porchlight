@@ -19,7 +19,7 @@ export function welcomeGreeting({ clubName, residentPreferredName }: CallPersona
   return `Hi ${residentPreferredName}, it's Porchlight, the ${clubName}'s AI assistant. Is now a good time for a quick chat?`;
 }
 
-const SLOT_QUESTIONS: Record<string, string> = {
+export const SLOT_QUESTIONS: Record<string, string> = {
   warmth: "whether the home is warm enough",
   food: "whether they have enough food in",
   errands: "errands, getting around and anything that is hard to do right now",

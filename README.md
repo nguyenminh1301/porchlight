@@ -18,7 +18,7 @@ Work in progress. `docs/MASTER_PLAN.md` lists the phases and what "done" means f
 | Web call simulator | Done |
 | Volunteer matching over SMS | Done |
 | Care levels, weather and call scheduler | Done |
-| Dashboard screens | In progress |
+| Dashboard screens | Done |
 
 ## Run it locally
 
@@ -56,7 +56,7 @@ One Node.js process (TypeScript) holds everything:
 - an LLM gateway with two profiles (`dev`: Gemini; `showcase`: DeepSeek for conversation and verification);
 - rule-based emergency guard, care levels, volunteer matching and scheduler;
 - SQLite for storage;
-- a REST and Server-Sent Events API, and the React dashboard built with Vite.
+- a REST API, and the React dashboard built with Vite, which polls it every few seconds.
 
 `docs/DESIGN.md` has the full design.
 
