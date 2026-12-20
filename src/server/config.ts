@@ -1,12 +1,35 @@
 import { z } from "zod";
 
+const optionalString = z
+  .string()
+  .optional()
+  .transform((value) => (value && value.trim() !== "" ? value.trim() : undefined));
+
 const configSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  PUBLIC_BASE_URL: z.url().optional(),
+  PUBLIC_BASE_URL: optionalString.pipe(z.url().optional()),
+
   LLM_PROFILE: z.enum(["dev", "showcase"]).default("dev"),
+  LLM_FIRST_TOKEN_BUDGET_MS: z.coerce.number().int().positive().default(1200),
+  GEMINI_API_KEY: optionalString,
+  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
+  GEMINI_REASONING_EFFORT: z.enum(["minimal", "low", "medium", "high"]).default("minimal"),
+  GEMINI_BASE_URL: z.url().default("https://generativelanguage.googleapis.com/v1beta/openai"),
+  DEEPSEEK_API_KEY: optionalString,
+  DEEPSEEK_MODEL: z.string().default("deepseek-chat"),
+  DEEPSEEK_BASE_URL: z.url().default("https://api.deepseek.com"),
+
+  TWILIO_ACCOUNT_SID: optionalString,
+  TWILIO_AUTH_TOKEN: optionalString,
+  TWILIO_PHONE_NUMBER: optionalString,
+  /** Every outbound call goes to this number, whoever the resident is. */
+  DEMO_DIAL_TO: optionalString,
+  /** When set, call-placing endpoints require `Authorization: Bearer <ADMIN_TOKEN>`. */
+  ADMIN_TOKEN: optionalString,
+  MAX_CALLS_PER_HOUR: z.coerce.number().int().nonnegative().default(6),
 });
 
 export type Config = z.infer<typeof configSchema>;
