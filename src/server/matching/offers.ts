@@ -28,13 +28,14 @@ interface NeedSummary {
   needs_pair: number;
   preferred_name: string;
   address: string;
+  area_label: string;
   timezone: string;
 }
 
 function needSummary(db: Database, needId: string): NeedSummary | undefined {
   return db
     .prepare(
-      `SELECT n.id, n.status, n.description, n.window_end, n.needs_pair, r.preferred_name, r.address, c.timezone
+      `SELECT n.id, n.status, n.description, n.window_end, n.needs_pair, r.preferred_name, r.address, r.area_label, c.timezone
        FROM needs n JOIN residents r ON r.id = n.resident_id JOIN clubs c ON c.id = r.club_id WHERE n.id = ?`,
     )
     .get(needId) as NeedSummary | undefined;
@@ -101,7 +102,7 @@ export async function offerNeed(deps: OfferDeps, needId: string): Promise<OfferR
     volunteerId: lead.volunteerId,
     assignmentId,
     to: phone,
-    body: `Porchlight: can you help ${need.preferred_name} ${byWhen(need.window_end, need.timezone)}? ${need.description}.${pairLine} Reply YES or NO.`,
+    body: `Porchlight: can you help ${need.preferred_name} on ${need.area_label} ${byWhen(need.window_end, need.timezone)}? ${need.description}.${pairLine} Reply YES or NO.`,
   });
   return { offered: true, assignmentId, volunteerId: lead.volunteerId, partnerId: partner?.volunteerId ?? null };
 }
@@ -162,7 +163,11 @@ export async function handleVolunteerReply(
       db.prepare("UPDATE assignments SET status = 'accepted', responded_at = ? WHERE id = ?").run(at, assignment.id);
       db.prepare("UPDATE needs SET status = 'assigned' WHERE id = ?").run(assignment.need_id);
     });
-    return `Porchlight: thank you! ${need.preferred_name} is at ${need.address}. ${need.description}, ${byWhen(need.window_end, need.timezone)}. Text DONE and your hours when it's finished.`;
+    const partner = assignment.partner_id
+      ? (db.prepare("SELECT name FROM volunteers WHERE id = ?").get(assignment.partner_id) as { name: string } | undefined)?.name
+      : undefined;
+    const withPartner = partner ? ` You're going with ${partner}.` : "";
+    return `Porchlight: thank you! ${need.preferred_name} is at ${need.address}. ${need.description}, ${byWhen(need.window_end, need.timezone)}.${withPartner} Text DONE and your hours when it's finished.`;
   }
 
   if (["NO", "N", "PASS"].includes(command) && assignment.status === "offered") {

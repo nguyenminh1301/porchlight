@@ -37,7 +37,7 @@ describe("offerNeed", () => {
     expect(need().status).toBe("offered");
     expect(need().match_note).toMatch(/^Offered to Sam Okafor: /);
     expect(assignments()).toEqual([{ volunteer_id: "sam", status: "offered", hours: null }]);
-    expect(sms.sent).toEqual([{ to: phoneOf("sam"), body: expect.stringMatching(/^Porchlight: can you help Walt by Thu 10 PM\? Pick up AA batteries\. Reply YES or NO\.$/) }]);
+    expect(sms.sent).toEqual([{ to: phoneOf("sam"), body: expect.stringMatching(/^Porchlight: can you help Walt on Maple Street by Thu 10 PM\? Pick up AA batteries\. Reply YES or NO\.$/) }]);
   });
 
   it("leaves the need open with a note when no one is free", async () => {
@@ -58,6 +58,9 @@ describe("offerNeed", () => {
     ).run(NOW.toISOString());
     const result = await offerNeed(deps, "n-visit");
     expect(result.offered && result.partnerId).toBeTruthy();
+    const lead = result.offered ? result.volunteerId : "";
+    const phone = (db.prepare("SELECT phone FROM volunteers WHERE id = ?").get(lead) as { phone: string }).phone;
+    expect(await handleVolunteerReply(deps, { from: phone, body: "YES" })).toMatch(/You're going with [A-Z]/);
   });
 
   it("does nothing for a need that is not open", async () => {
