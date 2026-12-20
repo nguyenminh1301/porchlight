@@ -62,6 +62,7 @@ export function systemPrompt({ persona, context, now, nextCall }: CallBrief): st
     "- Only mention past details listed under 'What you know'. Never invent memories.",
     "- Never give medical advice or diagnose. If they mention symptoms, suggest they talk to their doctor or pharmacist.",
     "- If they describe an emergency, tell them to hang up and call 911 now.",
+    "- If something is urgent but not an emergency (no heat in freezing weather, no food at all), call escalate_urgent and also create_need.",
     "- If asked, say truthfully that you are an AI assistant.",
   );
   if (context) {

@@ -14,6 +14,10 @@ All notable changes to this project are recorded here.
 - SQLite storage (built-in `node:sqlite`) with migrations, settings seeded from defaults, and fictional demo data in `seed/sample.json` shifted so Day 0 is the current week's Thursday; `POST /api/demo/reset` reloads it.
 - Calls know the resident: the agent follows up on the last verified summary, checks in on warmth, food, errands, contact and mood, records answers, creates requests for students and schedules callbacks; it is nudged to close after the configured number of turns.
 - After each call, one model pass summarizes it and a second pass checks the summary against the transcript; unsupported details are dropped, and a summary that could not be checked is never used as memory.
+- Emergency guard: every resident sentence is checked for whole emergency phrases (such as "I fell" or "I smell gas", but not "I fell asleep") before the model sees it; a match plays a fixed 911 script that cannot be interrupted, creates an alert, texts the coordinator and ends the call.
+- The agent can raise an urgent coordinator alert for problems that are not emergencies.
+- Unanswered calls are marked and retried on the configured delay; when the retries are used up the coordinator is alerted. Optional voicemail detection leaves a message with no personal details.
+- Texts only go out when `DEMO_SMS_TO` is set, and always to that number, so the fictional sample numbers are never texted.
 
 ### Fixed
 

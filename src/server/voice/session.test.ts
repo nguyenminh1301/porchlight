@@ -128,3 +128,51 @@ describe("CallSession tools", () => {
     expect(provider.requests[1]?.messages[0]?.content).toMatch(/start closing/);
   });
 });
+
+describe("CallSession safety", () => {
+  async function safeSession(script: FakeProvider) {
+    const { EmergencyGuard } = await import("../safety/guard.js");
+    const { defaultSettings } = await import("../db/settings.js");
+    const sent: Array<{ token: string; last: boolean; options?: unknown }> = [];
+    const ended: string[] = [];
+    const emergencies: string[] = [];
+    const gateway = new LlmGateway({ conversation: [script], summary: [script], verification: [script] }, 1000, silentLogger);
+    const session = new CallSession({
+      gateway,
+      transport: { sendText: (token, last, options) => sent.push({ token, last, options }), end: (reason) => ended.push(reason) },
+      brief: { persona: { clubName: "Club", residentPreferredName: "Maggie" } },
+      greeting: "Hello.",
+      channel: "phone",
+      latency: new LatencyRecorder(),
+      logger: silentLogger,
+      goodbyeDelayMs: () => 0,
+      safety: {
+        guard: new EmergencyGuard(defaultSettings.emergencyPhrases, defaultSettings.emergencyExceptions),
+        onEmergency: async (phrase) => {
+          emergencies.push(phrase);
+        },
+      },
+    });
+    return { session, sent, ended, emergencies };
+  }
+
+  it("plays the fixed script, alerts and ends the call without asking the model", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("should never be said")] }]);
+    const { session, sent, ended, emergencies } = await safeSession(provider);
+    await session.handlePrompt("I fell in the kitchen and I can't get up");
+    expect(provider.requests).toHaveLength(0);
+    expect(sent).toEqual([{ token: expect.stringContaining("nine one one"), last: true, options: { interruptible: false, preemptible: true } }]);
+    expect(emergencies).toEqual(["I fell"]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(ended).toEqual(["emergency"]);
+    expect(session.reason).toBe("emergency");
+  });
+
+  it("lets ordinary sentences through to the model", async () => {
+    const provider = new FakeProvider("gemini", [{ events: [text("A nap sounds lovely.")] }]);
+    const { session, emergencies } = await safeSession(provider);
+    await session.handlePrompt("I fell asleep in my chair after lunch");
+    expect(emergencies).toEqual([]);
+    expect(provider.requests).toHaveLength(1);
+  });
+});

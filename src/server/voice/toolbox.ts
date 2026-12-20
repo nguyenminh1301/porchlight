@@ -55,8 +55,16 @@ export function describeNow(now: Date, timeZone: string): string {
   return `${weekday} ${parts.year}-${pad(parts.month)}-${pad(parts.day)} ${pad(parts.hour)}:${pad(parts.minute)}`;
 }
 
-export function callToolbox(options: { db: Database; callId: string; residentId: string; timezone: string; now?: () => Date }): SessionToolbox {
-  const { db, callId, residentId, timezone, now = () => new Date() } = options;
+export function callToolbox(options: {
+  db: Database;
+  callId: string;
+  residentId: string;
+  timezone: string;
+  now?: () => Date;
+  /** Raises an urgent coordinator alert. */
+  escalateUrgent?: (reason: string) => Promise<void>;
+}): SessionToolbox {
+  const { db, callId, residentId, timezone, now = () => new Date(), escalateUrgent } = options;
   const settings = readSettings(db);
 
   const definitions: ToolDefinition[] = [
@@ -101,6 +109,12 @@ export function callToolbox(options: { db: Database; callId: string; residentId:
         properties: { when: { type: "string", description: "Local time YYYY-MM-DD HH:MM" } },
         required: ["when"],
       },
+    },
+    {
+      name: "escalate_urgent",
+      description:
+        "Alert the club coordinator right away about something urgent that is not a 911 emergency, such as no heat in freezing weather or no food at all.",
+      parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
     },
     END_CALL_TOOL,
   ];
@@ -151,6 +165,12 @@ export function callToolbox(options: { db: Database; callId: string; residentId:
         if (Date.parse(when) <= now().getTime()) return { result: "Not scheduled: that time has passed." };
         createCall(db, { residentId, channel: "phone", trigger: "callback", status: "scheduled", scheduledFor: when });
         return { result: "Callback scheduled." };
+      }
+      case "escalate_urgent": {
+        const args = parseJson(rawArguments, z.object({ reason: z.string().min(3).max(300) }));
+        if (!args) return { result: "Not sent: say briefly what is urgent." };
+        await escalateUrgent?.(args.reason);
+        return { result: "The coordinator has been alerted. Tell the resident someone from the club will be in touch soon." };
       }
       default:
         return endOnlyToolbox.execute(name, rawArguments);

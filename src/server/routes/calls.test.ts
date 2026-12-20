@@ -20,6 +20,7 @@ const phoneEnv = {
 };
 const gateway = new LlmGateway({ conversation: [], summary: [], verification: [] }, 100, silentLogger);
 let app: FastifyInstance | undefined;
+let db: ReturnType<typeof seededDb>;
 
 afterEach(async () => {
   await app?.close();
@@ -27,7 +28,8 @@ afterEach(async () => {
 });
 
 async function appWith(env: Record<string, string>, placed: OutboundCallRequest[] = []) {
-  app = await buildApp({ db: seededDb(),
+  db = seededDb();
+  app = await buildApp({ db,
     config: loadConfig(env),
     gateway,
     placeCall: async (request) => {
@@ -104,6 +106,65 @@ describe("POST /twilio/relay-ended", () => {
       url: "/twilio/relay-ended",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       payload: form,
+    });
+    expect(response.statusCode).toBe(403);
+  });
+});
+
+describe("Twilio call status and voicemail", () => {
+  const sign = (path: string, params: Record<string, string>) => computeTwilioSignature("auth-token", `https://porchlight.test${path}`, params);
+  const formHeaders = (signature: string) => ({ "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature });
+
+  it("marks an unanswered call and books a retry", async () => {
+    const server = await appWith(phoneEnv);
+    const placed = (await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { residentId: "walt" } })).json() as {
+      callId: string;
+      callSid: string;
+    };
+    const params = { CallSid: placed.callSid, CallStatus: "no-answer" };
+    const response = await server.inject({
+      method: "POST",
+      url: "/twilio/call-status",
+      headers: formHeaders(sign("/twilio/call-status", params)),
+      payload: new URLSearchParams(params).toString(),
+    });
+    expect(response.statusCode).toBe(204);
+    expect(db.prepare("SELECT status FROM calls WHERE id = ?").get(placed.callId)).toEqual({ status: "no_answer" });
+    const retry = db.prepare("SELECT trigger, status FROM calls WHERE resident_id = 'walt' AND trigger = 'retry'").get();
+    expect(retry).toEqual({ trigger: "retry", status: "scheduled" });
+  });
+
+  it("leaves a generic voicemail when a machine answers", async () => {
+    const server = await appWith({ ...phoneEnv, VOICEMAIL_DETECTION: "true" });
+    const placed = (await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { residentId: "walt" } })).json() as {
+      callId: string;
+    };
+    const path = `/twilio/answer?callId=${placed.callId}`;
+    const params = { CallSid: "CA1", AnsweredBy: "machine_end_beep" };
+    const response = await server.inject({ method: "POST", url: path, headers: formHeaders(sign(path, params)), payload: new URLSearchParams(params).toString() });
+    expect(response.body).toContain("<Say>");
+    expect(response.body).not.toContain("Walt");
+    expect(db.prepare("SELECT status FROM calls WHERE id = ?").get(placed.callId)).toEqual({ status: "voicemail" });
+  });
+
+  it("connects the relay when a person answers", async () => {
+    const server = await appWith({ ...phoneEnv, VOICEMAIL_DETECTION: "true" });
+    const placed = (await server.inject({ method: "POST", url: "/api/calls", headers: auth, payload: { residentId: "walt" } })).json() as {
+      callId: string;
+    };
+    const path = `/twilio/answer?callId=${placed.callId}`;
+    const params = { CallSid: "CA1", AnsweredBy: "human" };
+    const response = await server.inject({ method: "POST", url: path, headers: formHeaders(sign(path, params)), payload: new URLSearchParams(params).toString() });
+    expect(response.body).toContain("<ConversationRelay");
+  });
+
+  it("refuses an unsigned status callback", async () => {
+    const server = await appWith(phoneEnv);
+    const response = await server.inject({
+      method: "POST",
+      url: "/twilio/call-status",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: "CallSid=CA1&CallStatus=no-answer",
     });
     expect(response.statusCode).toBe(403);
   });

@@ -5,6 +5,9 @@ import { readSettings } from "../db/settings.js";
 import { localParts } from "../db/time.js";
 import type { LlmGateway } from "../llm/gateway.js";
 import { runPostCall } from "../postcall/pipeline.js";
+import { escalate } from "../safety/escalation.js";
+import { EmergencyGuard } from "../safety/guard.js";
+import type { SmsSender } from "../sms/sender.js";
 import type { LatencyRecorder } from "./latency.js";
 import { welcomeGreeting } from "./prompt.js";
 import { CallSession, type SessionLogger, type SessionTransport } from "./session.js";
@@ -33,6 +36,7 @@ export interface CallRunnerDeps {
   gateway: LlmGateway;
   latency: LatencyRecorder;
   logger: SessionLogger;
+  sms: SmsSender;
   now?: () => Date;
 }
 
@@ -48,7 +52,7 @@ export function startCall(
   deps: CallRunnerDeps,
   input: { callId: string; residentId: string; channel: CallChannel; transport: SessionTransport; providerSid?: string },
 ): RunningCall {
-  const { db, gateway, latency, logger, now = () => new Date() } = deps;
+  const { db, gateway, latency, logger, sms, now = () => new Date() } = deps;
   const settings = readSettings(db);
   const context = getResidentContext(db, input.residentId, settings);
   const persona = { clubName: context.clubName, residentPreferredName: context.preferredName };
@@ -66,7 +70,25 @@ export function startCall(
       nextCall: describeNextCall(context.callDays, context.callTime, startedAt, context.timezone),
     },
     greeting,
-    toolbox: callToolbox({ db, callId: input.callId, residentId: input.residentId, timezone: context.timezone, now }),
+    toolbox: callToolbox({
+      db,
+      callId: input.callId,
+      residentId: input.residentId,
+      timezone: context.timezone,
+      now,
+      escalateUrgent: async (reason) => {
+        await escalate({ db, sms, logger, now }, { residentId: input.residentId, callId: input.callId, kind: "urgent", message: reason });
+      },
+    }),
+    safety: {
+      guard: new EmergencyGuard(settings.emergencyPhrases, settings.emergencyExceptions),
+      onEmergency: async (phrase) => {
+        await escalate(
+          { db, sms, logger, now },
+          { residentId: input.residentId, callId: input.callId, kind: "emergency", message: `Said "${phrase}" on the call and was told to call 911.` },
+        );
+      },
+    },
     chatCapTurns: settings.chatCapTurns,
     channel: input.channel,
     latency,
