@@ -49,6 +49,25 @@ describe("OpenAiCompatibleProvider", () => {
     ]);
   });
 
+  it("keeps parallel tool calls apart when the provider gives them all index 0", async () => {
+    const fetchImpl = (async () =>
+      sseResponse([
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "log_checkin", arguments: '{"slot":"food"}' } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "c2", function: { name: "create_need", arguments: '{"type":' } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"groceries"}' } }] } }] },
+        "[DONE]",
+      ])) as unknown as typeof fetch;
+    const provider = new OpenAiCompatibleProvider({ name: "gemini", baseUrl: "https://x.test", apiKey: "k", model: "m", fetchImpl });
+    const calls: StreamEvent[] = [];
+    for await (const event of provider.streamChat({ messages: [{ role: "user", content: "I'm out of groceries" }] })) {
+      if (event.type === "tool_call") calls.push(event);
+    }
+    expect(calls).toEqual([
+      { type: "tool_call", call: { id: "c1", name: "log_checkin", arguments: '{"slot":"food"}' } },
+      { type: "tool_call", call: { id: "c2", name: "create_need", arguments: '{"type":"groceries"}' } },
+    ]);
+  });
+
   it("reports HTTP errors with the status", async () => {
     const fetchImpl = (async () => new Response("quota", { status: 429 })) as unknown as typeof fetch;
     const provider = new OpenAiCompatibleProvider({ name: "deepseek", baseUrl: "https://x.test", apiKey: "k", model: "m", fetchImpl });
