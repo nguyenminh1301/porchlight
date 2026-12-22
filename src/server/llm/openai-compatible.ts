@@ -108,7 +108,8 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       throw new Error(`${this.name} returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
     }
 
-    const pending = new Map<number, ToolCall>();
+    const calls: ToolCall[] = [];
+    const openCall = new Map<number, ToolCall>();
     let finishReason = "";
     let firstChunkMs: number | undefined;
     let chars = 0;
@@ -124,19 +125,24 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         yield { type: "text", text: delta.content };
       }
       for (const part of delta?.tool_calls ?? []) {
-        const call = pending.get(part.index) ?? { id: "", name: "", arguments: "" };
+        // Gemini sends parallel calls whole, all with index 0; a second name on an index is a new call, not a fragment.
+        let call = openCall.get(part.index);
+        if (!call || (part.function?.name && call.name)) {
+          call = { id: "", name: "", arguments: "" };
+          openCall.set(part.index, call);
+          calls.push(call);
+        }
         if (part.id) call.id = part.id;
-        if (part.function?.name) call.name += part.function.name;
+        if (part.function?.name) call.name = part.function.name;
         if (part.function?.arguments) call.arguments += part.function.arguments;
         if (part.extra_content) call.extra = { ...call.extra, ...part.extra_content };
-        pending.set(part.index, call);
       }
     }
-    for (const [index, call] of [...pending.entries()].sort(([a], [b]) => a - b)) {
-      yield { type: "tool_call", call: { ...call, id: call.id || `call_${index}` } };
+    for (const [position, call] of calls.entries()) {
+      yield { type: "tool_call", call: { ...call, id: call.id || `call_${position}` } };
     }
     log?.(
-      { provider: this.name, model, status: response.status, headersMs, firstChunkMs, totalMs: since(), finishReason, chars, toolCalls: pending.size },
+      { provider: this.name, model, status: response.status, headersMs, firstChunkMs, totalMs: since(), finishReason, chars, toolCalls: calls.length },
       "LLM request done",
     );
     yield { type: "finish", reason: finishReason || "unknown" };

@@ -31,6 +31,7 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- When Gemini records an answer and logs a request in one reply, both happen; before, the two tool names were glued together, the request was lost and every later reply was "I'm sorry, I didn't catch that".
 - Porchlight sends no text messages, because Twilio can't deliver them from the US number to Vietnam. Alerts now show on the Overview until the coordinator marks them seen, and the coordinator assigns students and marks tasks done on the Needs queue. The SMS reply webhook and `DEMO_SMS_TO` are gone.
 - A goodbye from the resident always closes the call, even when the model answers without ending it, so nobody has to say bye twice; after an emergency the goodbye carries the safety line.
 - Phone speech recognition heard "I fell" as "I'm fail"; the guard now catches that and "I'm on the floor", and the call asks the recognizer to listen for emergency words.
