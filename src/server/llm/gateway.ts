@@ -129,6 +129,7 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
         baseUrl: config.GEMINI_BASE_URL,
         apiKey: config.GEMINI_API_KEY,
         model: config.GEMINI_MODEL,
+        hedgeAfterMs: config.LLM_HEDGE_AFTER_MS,
         extraBody: config.GEMINI_REASONING_EFFORT === "default" ? {} : { reasoning_effort: config.GEMINI_REASONING_EFFORT },
         log: (details, message) => logger.info?.(details, message),
       })
@@ -139,6 +140,7 @@ export function createGateway(config: Config, logger: GatewayLogger): LlmGateway
         baseUrl: config.DEEPSEEK_BASE_URL,
         apiKey: config.DEEPSEEK_API_KEY,
         model: config.DEEPSEEK_MODEL,
+        hedgeAfterMs: config.LLM_HEDGE_AFTER_MS,
         log: (details, message) => logger.info?.(details, message),
       })
     : undefined;

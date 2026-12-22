@@ -20,6 +20,8 @@ const configSchema = z.object({
   LLM_FIRST_TOKEN_BUDGET_MS: z.coerce.number().int().positive().default(1200),
   /** Longest silence from the model before a turn is given up and the caller hears an apology. */
   LLM_REPLY_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
+  /** A model request that has not been answered after this long is sent once more; the first answer wins. */
+  LLM_HEDGE_AFTER_MS: z.coerce.number().int().positive().default(2000),
   GEMINI_API_KEY: optionalString,
   // Flash-Lite answers fastest and thinks only when asked, which suits a live call.
   GEMINI_MODEL: z.string().default("gemini-flash-lite-latest"),
