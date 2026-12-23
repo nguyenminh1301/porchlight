@@ -28,7 +28,7 @@ Looking around needs no account. Saving a change asks for the coordinator passwo
 | Area | State |
 |---|---|
 | Server and dashboard skeleton | Done |
-| Voice calls (Twilio ConversationRelay) | Built, live test pending |
+| Voice calls (Twilio ConversationRelay) | Done, tested on real phone calls |
 | Memory, needs and safety guard | Done |
 | Web call simulator | Done |
 | Volunteer matching and alerts on the dashboard | Done |
