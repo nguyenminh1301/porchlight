@@ -26,6 +26,7 @@ All notable changes to this project are recorded here.
 
 ### Changed
 
+- The README status table lists voice calls as tested on real phone calls.
 - The live demo and the documentation run on Gemini only; the DeepSeek profile stays in the code but is not used.
 - The opening line now matches the designs: "Hi Walt, it's Porchlight, the Elm Street Student Club's AI assistant. Is now a good time for a quick chat?"
 
