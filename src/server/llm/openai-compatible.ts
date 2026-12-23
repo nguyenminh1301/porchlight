@@ -1,3 +1,4 @@
+import { hedgedFetch } from "./hedged-fetch.js";
 import { readSseData } from "./sse.js";
 import type { ChatMessage, ChatRequest, LlmProvider, StreamEvent, ToolCall } from "./types.js";
 
@@ -9,6 +10,10 @@ export interface OpenAiCompatibleOptions {
   /** Provider-specific fields merged into every request body. */
   extraBody?: Record<string, unknown>;
   fetchImpl?: typeof fetch;
+  /** Send the request a second time when it has not been answered after this long; the first answer wins. */
+  hedgeAfterMs?: number;
+  /** Wait before the second request when the first one failed. */
+  retryDelayMs?: number;
   /** Gets one line per request with its timings, so slow turns can be traced in the logs. */
   log?: (details: Record<string, unknown>, message: string) => void;
 }
@@ -62,7 +67,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   }
 
   async *streamChat(request: ChatRequest): AsyncIterable<StreamEvent> {
-    const { baseUrl, apiKey, model, extraBody, fetchImpl = fetch, log } = this.options;
+    const { baseUrl, apiKey, model, extraBody, fetchImpl = fetch, log, hedgeAfterMs = 2000, retryDelayMs = 500 } = this.options;
     const sentAt = performance.now();
     const since = () => Math.round(performance.now() - sentAt);
     const body: Record<string, unknown> = {
@@ -82,12 +87,16 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     }
 
     const post = () =>
-      fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify(body),
-        signal: request.signal,
-      });
+      hedgedFetch(
+        async (signal) =>
+          fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify(body),
+            signal,
+          }),
+        { hedgeAfterMs, retryDelayMs, signal: request.signal },
+      );
     let response = await post();
     let headersMs = since();
     let detail = "";
